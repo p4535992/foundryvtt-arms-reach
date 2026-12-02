@@ -2,10 +2,11 @@
 
 ## [Unreleased]
 
+## [14.0.1] - 2026-12-02
+
 ### Added
 
 - Add typed JSDoc across the JavaScript sources, generated TypeScript declarations, and a searchable TypeDoc developer reference.
-
 - Document local reach checks, native socket queries and the macro compatibility API in [the API reference](wiki/api.md).
 
 ### Fixed
@@ -16,7 +17,7 @@
 ### Changed
 
 - Adopt native Foundry 14 queries, development tools and release workflows.
-
+- Declare Foundry generation 14 as the minimum, verified and maximum version and include package documentation links in the manifest.
 - Add a localized range editor to supported configuration sheets, with a dedicated tab on tabbed sheets and a field inside the scrollable body on single-page sheets.
 - Measure reach to the full wall segment and fix grid interval conversion, nearest-door keyboard interaction and door elevation checks.
 - Apply token and stairway checks consistently, preserve the original source token on double-click and handle missing macro targets.

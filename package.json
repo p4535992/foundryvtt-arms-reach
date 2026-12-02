@@ -1,6 +1,6 @@
 {
   "name": "arms-reach",
-  "version": "14.0.0",
+  "version": "14.0.1",
   "description": "Limit how far players can reach to interact with doors, tokens, notes, stairways, and other scene objects.",
   "private": true,
   "type": "module",
