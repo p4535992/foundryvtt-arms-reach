@@ -1,4 +1,4 @@
-import { getCharacterName, getTokenByTokenID } from "./lib/lib.js";
+import { getTokenByTokenID } from "./lib/lib.js";
 import { StairwaysReach } from "./StairwaysReach.js";
 // import { ResetDoorsAndFog } from "./resetdoorsandfog.js";
 import {
@@ -13,157 +13,105 @@ import {
   getFirstPlayerTokenNo,
   getFirstPlayerTokenSelected,
   getFirstPlayerTokenSelectedNo,
-  getMousePosition,
-  getPlaceablesAt,
   reselectTokenAfterInteraction,
-} from "./ArmsReachHelper";
-import { ArmsReachVariables, DoorsReach } from "./DoorsReach";
-import { NotesReach } from "./NotesReach";
-import { TokensReach } from "./TokensReach";
-import { LightsReach } from "./LightsReach";
-import { DrawingsReach } from "./DrawingsReach";
-import { TilesReach } from "./TilesReach";
-import { SoundsReach } from "./SoundsReach";
-import { WallsReach } from "./WallsReach";
-import CONSTANTS from "./constants";
-import API from "./api";
-import { registerSocket } from "./socket";
-import Logger from "./lib/Logger.js";
+} from "./ArmsReachHelper.js";
+import { DoorsReach } from "./DoorsReach.js";
+import { NotesReach } from "./NotesReach.js";
+import { TokensReach } from "./TokensReach.js";
+import { LightsReach } from "./LightsReach.js";
+import { DrawingsReach } from "./DrawingsReach.js";
+import { TilesReach } from "./TilesReach.js";
+import { SoundsReach } from "./SoundsReach.js";
+import CONSTANTS from "./constants.js";
+
+import { registerWrapper } from "./wrappers.js";
+import { logger } from "./logger.js";
 
 let taggerModuleActive;
 
-export const initHooks = () => {
-  Logger.warn("Init Hooks processing");
-  Hooks.once("socketlib.ready", registerSocket);
+function wrapInteraction(classes, methods, handler) {
+  for (const classPath of classes) {
+    const target = classPath.split(".").reduce((object, key) => object?.[key], globalThis);
+    for (const method of methods) {
+      if (typeof target?.prototype?.[method] !== "function") continue;
+      registerWrapper(`${classPath}.prototype.${method}`, handler, "MIXED");
+      return;
+    }
+  }
+  logger.warn(`Could not register the reach check for ${classes[0]} (${methods.join(", ")}).`);
+}
 
+export const registerReachWrappers = () => {
   taggerModuleActive = game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active;
-  // game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerIntegration");
+  const enabled = (key) => game.settings.get(CONSTANTS.MODULE_ID, key);
+  if (!enabled("enableArmsReach")) return;
 
-  if (game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach")) {
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")) {
-      // DoorsReach.init();
-
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "DoorControl.prototype._onMouseDown",
-        DoorControlPrototypeOnMouseDownHandler,
-        "MIXED",
-      );
-
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "DoorControl.prototype._onRightDown",
-        DoorControlPrototypeOnRightDownHandler,
-        "MIXED",
-      );
-    }
-
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "Note.prototype._onClickLeft",
-        NotePrototypeOnClickLeft1Handler,
-        "MIXED",
-      );
-
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "Note.prototype._onClickLeft2",
-        NotePrototypeOnClickLeft2Handler,
-        "MIXED",
-      );
-    }
-
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) {
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "Token.prototype._onClickLeft",
-        TokenPrototypeOnClickLeftHandler,
-        "MIXED",
-      );
-
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "Token.prototype._onClickLeft2",
-        TokenPrototypeOnClickLeft2Handler,
-        "MIXED",
-      );
-    }
-
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableLightsIntegration")) {
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "AmbientLight.prototype._onClickRight",
-        AmbientLightPrototypeOnClickRightHandler,
-        "MIXED",
-      );
-      if (game.modules.get("light-switch")?.active) {
-        setTimeout(() => {
-          libWrapper.register(
-            CONSTANTS.MODULE_ID,
-            "ControlsLayer.prototype.drawLightswitches",
+  if (enabled("enableDoorsIntegration")) {
+    const door = ["CONFIG.Canvas.doorControlClass", "foundry.canvas.containers.DoorControl", "DoorControl"];
+    wrapInteraction(door, ["_onMouseDown", "_onClickLeft"], DoorControlPrototypeOnMouseDownHandler);
+    wrapInteraction(door, ["_onRightDown", "_onClickRight"], DoorControlPrototypeOnRightDownHandler);
+  }
+  if (enabled("enableJournalsIntegration")) {
+    const note = ["CONFIG.Note.objectClass", "Note"];
+    wrapInteraction(note, ["_onClickLeft"], NotePrototypeOnClickLeft1Handler);
+    wrapInteraction(note, ["_onClickLeft2"], NotePrototypeOnClickLeft2Handler);
+  }
+  if (enabled("enableTokensIntegration")) {
+    const token = ["CONFIG.Token.objectClass", "Token"];
+    wrapInteraction(token, ["_onClickLeft"], TokenPrototypeOnClickLeftHandler);
+    wrapInteraction(token, ["_onClickLeft2"], TokenPrototypeOnClickLeft2Handler);
+  }
+  if (enabled("enableLightsIntegration")) {
+    wrapInteraction(
+      ["CONFIG.AmbientLight.objectClass", "AmbientLight"],
+      ["_onClickRight"],
+      AmbientLightPrototypeOnClickRightHandler,
+    );
+    if (game.modules.get("light-switch")?.active) {
+      setTimeout(
+        () =>
+          wrapInteraction(
+            ["foundry.canvas.layers.ControlsLayer", "ControlsLayer"],
+            ["drawLightswitches"],
             AmbientLightDrawLightSwitches,
-            "MIXED",
-          );
-        }, 2500);
-      }
-    }
-
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableSoundsIntegration")) {
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "AmbientSound.prototype._onClickRight",
-        AmbientSoundPrototypeOnClickRightHandler,
-        "MIXED",
+          ),
+        2500,
       );
     }
-
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableDrawingsIntegration")) {
-      libWrapper.register(
-        CONSTANTS.MODULE_ID,
-        "Drawing.prototype._onClickLeft",
-        DrawingPrototypeOnClickLeftHandler,
-        "MIXED",
-      );
-    }
-
-    if (game.settings.get(CONSTANTS.MODULE_ID, "enableTilesIntegration")) {
-      libWrapper.register(CONSTANTS.MODULE_ID, "Tile.prototype._onClickLeft", TilePrototypeOnClickLeftHandler, "MIXED");
-    }
+  }
+  if (enabled("enableSoundsIntegration")) {
+    wrapInteraction(
+      ["CONFIG.AmbientSound.objectClass", "AmbientSound"],
+      ["_onClickRight"],
+      AmbientSoundPrototypeOnClickRightHandler,
+    );
+  }
+  if (enabled("enableDrawingsIntegration")) {
+    wrapInteraction(["CONFIG.Drawing.objectClass", "Drawing"], ["_onClickLeft"], DrawingPrototypeOnClickLeftHandler);
+  }
+  if (enabled("enableTilesIntegration")) {
+    wrapInteraction(["CONFIG.Tile.objectClass", "Tile"], ["_onClickLeft"], TilePrototypeOnClickLeftHandler);
   }
 };
 
-export const setupHooks = () => {
+export const setupReach = async () => {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach")) {
     if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
-      if (!game.settings.get("core", "notesDisplayToggle")) {
-        game.settings.set("core", "notesDisplayToggle", true);
+      if (game.settings.settings.has("core.notesDisplayToggle") && !game.settings.get("core", "notesDisplayToggle")) {
+        await game.settings.set("core", "notesDisplayToggle", true);
       }
     }
   }
-
-  game.modules.get(CONSTANTS.MODULE_ID).api = API;
 };
 
-export const readyHooks = async () => {
+export const readyReach = async () => {
   // setup all the hooks
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach")) {
-    /* REMOVED WITH v11
-    Hooks.on("preUpdateWall", async (object, updateData, diff, userID) => {
-      // THIS IS ONLY A BUG FIXING FOR THE SOUND DISABLE FOR THE lib-wrapper override
-      if (game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")) {
-        // if ambient door is present and active dont' do this
-        if (!game.modules.get("ambientdoors")?.active) {
-          DoorsReach.preUpdateWallBugFixSoundHandler(object, updateData, diff, userID);
-        }
-      }
-    });
-    */
     // Management of the Stairways module
     if (game.modules.get("stairways")?.active) {
       Hooks.on("PreStairwayTeleport", (data) => {
         if (game.settings.get(CONSTANTS.MODULE_ID, "enableStairwaysIntegration")) {
-          const { sourceSceneId, sourceData, selectedTokenIds, targetSceneId, targetData, userId } = data;
+          const { sourceData, selectedTokenIds, userId } = data;
           let tokenSelected;
 
           tokenSelected = getFirstPlayerTokenSelected();
@@ -203,139 +151,6 @@ export const readyHooks = async () => {
         }
       });
     }
-
-    /*
-        // Hooks.on('canvasReady',function (canvas: Canvas) {
-        // const [target] = args;
-        // const canvas = this as Canvas;
-        canvas?.stage?.on("mousedown", async (event) => {
-            const position = getMousePosition(canvas, event);
-
-            const clickWalls = getPlaceablesAt(canvas?.walls?.placeables, position) || [];
-            // const clickNotes = getPlaceablesAt(canvas?.notes?.placeables, position) || [];
-            // const clickTokens = getPlaceablesAt(canvas?.tokens?.placeables, position) || [];
-            // const clickLights = getPlaceablesAt(canvas?.lighting?.placeables, position) || [];
-            // const clickSounds = getPlaceablesAt(canvas?.lighting?.placeables, position) || [];
-            const clickDrawings = getPlaceablesAt(canvas?.drawings?.placeables, position) || [];
-            const clickTiles = getPlaceablesAt(canvas.background?.placeables, position) || [];
-            // const clickTemplates = getPlaceablesAt(canvas?.templates?.placeables, position) || [];
-
-            const downTriggers = [];
-            downTriggers.push(...clickWalls);
-            // downTriggers.push(...clickLights);
-            // downTriggers.push(...clickSounds);
-            downTriggers.push(...clickDrawings);
-            downTriggers.push(...clickTiles);
-            // downTriggers.push(...clickTemplates);
-            if (downTriggers.length === 0) {
-                return;
-            }
-            if (game.settings.get(CONSTANTS.MODULE_ID, "enableDrawingsIntegration")) {
-                if (clickDrawings.length > 0) {
-                    const drawing = clickDrawings[0];
-                    let tokenSelected;
-
-                    tokenSelected = getFirstPlayerTokenSelected();
-                    if (!tokenSelected) {
-                        tokenSelected = getFirstPlayerToken();
-                    }
-                    // Check if no token is selected and you are the GM avoid the distance calculation
-                    let doNotReselectIfGM = false;
-                    if (
-                        (!canvas.tokens?.controlled && game.user?.isGM) ||
-                        (canvas.tokens?.controlled?.length <= 0 && game.user?.isGM) ||
-                        (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnDrawings") &&
-                            game.user?.isGM)
-                    ) {
-                        doNotReselectIfGM = true;
-                    }
-                    if (taggerModuleActive && !checkTaggerForAmrsreachForDrawing(drawing)) {
-                        if (!doNotReselectIfGM) {
-                            reselectTokenAfterInteraction(tokenSelected);
-                        }
-                        return;
-                    }
-                    const isInReach = await DrawingsReach.globalInteractionDistance(tokenSelected, drawing);
-                    if (!doNotReselectIfGM) {
-                        reselectTokenAfterInteraction(tokenSelected);
-                    }
-                    if (!isInReach) {
-                        return;
-                    }
-                }
-            }
-            if (game.settings.get(CONSTANTS.MODULE_ID, "enableTilesIntegration")) {
-                if (clickTiles.length > 0) {
-                    const tile = clickTiles[0];
-                    let tokenSelected;
-
-                    tokenSelected = getFirstPlayerTokenSelected();
-                    if (!tokenSelected) {
-                        tokenSelected = getFirstPlayerToken();
-                    }
-                    // Check if no token is selected and you are the GM avoid the distance calculation
-                    let doNotReselectIfGM = false;
-                    if (
-                        (!canvas.tokens?.controlled && game.user?.isGM) ||
-                        (canvas.tokens?.controlled?.length <= 0 && game.user?.isGM) ||
-                        (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnTiles") &&
-                            game.user?.isGM)
-                    ) {
-                        doNotReselectIfGM = true;
-                    }
-                    if (taggerModuleActive && !checkTaggerForAmrsreachForTile(tile)) {
-                        if (!doNotReselectIfGM) {
-                            reselectTokenAfterInteraction(tokenSelected);
-                        }
-                        return;
-                    }
-                    const isInReach = await TilesReach.globalInteractionDistance(tokenSelected, tile);
-                    if (!doNotReselectIfGM) {
-                        reselectTokenAfterInteraction(tokenSelected);
-                    }
-                    if (!isInReach) {
-                        return;
-                    }
-                }
-            }
-            if (game.settings.get(CONSTANTS.MODULE_ID, "enableWallsIntegration")) {
-                if (clickWalls.length > 0) {
-                    const wall = clickWalls[0];
-                    let tokenSelected;
-
-                    tokenSelected = getFirstPlayerTokenSelected();
-                    if (!tokenSelected) {
-                        tokenSelected = getFirstPlayerToken();
-                    }
-                    // Check if no token is selected and you are the GM avoid the distance calculation
-                    let doNotReselectIfGM = false;
-                    if (
-                        (!canvas.tokens?.controlled && game.user?.isGM) ||
-                        (canvas.tokens?.controlled?.length <= 0 && game.user?.isGM) ||
-                        (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnWalls") &&
-                            game.user?.isGM)
-                    ) {
-                        doNotReselectIfGM = true;
-                    }
-                    if (taggerModuleActive && !checkTaggerForAmrsreachForWall(wall)) {
-                        if (!doNotReselectIfGM) {
-                            reselectTokenAfterInteraction(tokenSelected);
-                        }
-                        return;
-                    }
-                    const isInReach = await WallsReach.globalInteractionDistance(tokenSelected, wall);
-                    if (!doNotReselectIfGM) {
-                        reselectTokenAfterInteraction(tokenSelected);
-                    }
-                    if (!isInReach) {
-                        return;
-                    }
-                }
-            }
-        });
-
-        // });
-        */
   }
 };
 
@@ -343,7 +158,6 @@ export let currentTokenForToken = undefined;
 
 export const TokenPrototypeOnClickLeftHandler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) {
-    const [target] = args;
     const token = this;
     // let tokenSelected;
 
@@ -363,10 +177,9 @@ export const TokenPrototypeOnClickLeftHandler = async function (wrapped, ...args
 
 export const TokenPrototypeOnClickLeft2Handler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) {
-    const [target] = args;
     const token = this;
 
-    let range = token.document.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || 0;//foundry.utils.getProperty(token, `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.RANGE}`) || 0;
+    let range = token.document.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || 0; //foundry.utils.getProperty(token, `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.RANGE}`) || 0;
 
     // const prefixToCheck = game.settings.get(CONSTANTS.MODULE_ID, "tokensIntegrationByPrefix");
     // const isTokenNameChecked = getCharacterName(token)?.startsWith(prefixToCheck);
@@ -438,8 +251,6 @@ let currentTokenForNote = undefined;
 
 export const NotePrototypeOnClickLeft1Handler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
-    const [target] = args;
-    const note = this;
     let tokenSelected;
 
     tokenSelected = getFirstPlayerTokenSelected();
@@ -453,7 +264,6 @@ export const NotePrototypeOnClickLeft1Handler = async function (wrapped, ...args
 
 export const NotePrototypeOnClickLeft2Handler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
-    const [target] = args;
     const note = this;
     let tokenSelected;
     if (currentTokenForNote) {
@@ -530,16 +340,6 @@ export const DoorControlPrototypeOnMouseDownHandler = async function (wrapped, .
       if (doorControl.wall.document.ds === CONST.WALL_DOOR_STATES.LOCKED) {
         // TODO ADD INTEGRATION FOR V11 DISABLE SOUND FOR LOCKED DOOR
         // Door Lock
-        /* REMOVED WITH v11
-                if (game.settings.get(CONSTANTS.MODULE_ID, "disableDoorSound")) {
-                    return;
-                }
-                const doorData = DoorsReach.defaultDoorData();
-                const playpath = doorData.lockPath;
-                const playVolume = doorData.lockLevel;
-                const fixedPlayPath = playpath.replace("[data]", "").trim();
-                AudioHelper.play({ src: fixedPlayPath, volume: playVolume, autoplay: true, loop: false }, true);
-                */
       }
       return;
     }
@@ -641,7 +441,6 @@ export const AmbientLightDrawLightSwitches = function (wrapped, ...args) {
 
 export const AmbientLightPrototypeOnClickRightHandler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableLightsIntegration")) {
-    const [target] = args;
     const light = this;
     let tokenSelected;
 
@@ -677,7 +476,6 @@ export const AmbientLightPrototypeOnClickRightHandler = async function (wrapped,
 
 export const AmbientSoundPrototypeOnClickRightHandler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableSoundsIntegration")) {
-    const [target] = args;
     const sound = this;
     let tokenSelected;
 
@@ -713,7 +511,6 @@ export const AmbientSoundPrototypeOnClickRightHandler = async function (wrapped,
 
 export const DrawingPrototypeOnClickLeftHandler = async function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDrawingsIntegration")) {
-    const [target] = args;
     const drawing = this;
     let tokenSelected;
 
@@ -751,7 +548,6 @@ export const DrawingPrototypeOnClickLeftHandler = async function (wrapped, ...ar
 
 export const TilePrototypeOnClickLeftHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableTilesIntegration")) {
-    const [target] = args;
     const tile = this;
     let tokenSelected;
 

@@ -1,5 +1,4 @@
-import CONSTANTS from "../constants";
-import Logger from "./Logger";
+import CONSTANTS from "../constants.js";
 
 export class ArmsReachFormConfig {
   static configHandlers = {
@@ -16,76 +15,48 @@ export class ArmsReachFormConfig {
   };
 
   static _handleRenderFormApplication(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
     let method = ArmsReachFormConfig.configHandlers[app.constructor.name];
     if (!method) {
       const key = Object.keys(ArmsReachFormConfig.configHandlers).find((name) => app.constructor.name.includes(name));
       if (!key) return;
       method = ArmsReachFormConfig.configHandlers[key];
     }
-    // Foundry v13+ ApplicationV2 render hooks pass an HTMLElement instead of a jQuery object,
-    // but the individual handlers below use `html.find(...)` everywhere. Wrap once at entry
-    // so the rest of the file keeps its jQuery assumption.
-    const $html = typeof html?.find === "function" ? html : $(html);
-    ArmsReachFormConfig[method](app, $html, true);
+    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) return;
+    const element = html?.querySelector ? html : html?.[0];
+    const field = `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.RANGE}`;
+    if (element?.querySelector(`input[name="${field}"]`)) return;
+    if (element) ArmsReachFormConfig[method](app, element);
   }
 
   static _handleTokenConfig(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
-    const elem = html.find(`div[data-tab="character"]`);
+    const elem = html.querySelector(`[data-tab="character"]`);
     this._applyHtml(app, elem);
   }
 
   static _handleTileConfig(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
-    const elem = html.find(`div[data-tab="basic"]`);
+    const elem = html.querySelector(`[data-tab="basic"]`);
     this._applyHtml(app, elem);
   }
 
   static _handleDrawingConfig(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
-    const elem = html.find(`div[data-tab="position"]`);
+    const elem = html.querySelector(`[data-tab="position"]`);
     this._applyHtml(app, elem);
   }
 
   static _handleAmbientLightConfig(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
-    let button = html.find(`button[name="submit"]`);
-    let elem = (button.length ? button : html.find(`button[type="submit"]`)).parent();
+    let button = html.querySelector(`button[name="submit"]`);
+    let elem = (button ?? html.querySelector(`button[type="submit"]`))?.parentElement;
     this._applyHtml(app, elem, true);
   }
 
   static _handleGenericConfig(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
-    let button = html.find(`button[name="submit"]`);
-    let elem = button.length ? button : html.find(`button[type="submit"]`);
+    let button = html.querySelector(`button[name="submit"]`);
+    let elem = button ?? html.querySelector(`button[type="submit"]`);
     this._applyHtml(app, elem, true);
   }
 
   static _handleStairwayConfig(app, html) {
-    if (!game.settings.get(CONSTANTS.MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet")) {
-      Logger.debug("Setting 'enableAdditionalReachSettingOnPlaceableConfigSheet' is disabled");
-      return;
-    }
-    const elem = html.find(`div[data-tab="main"]`).find(".form-group").last();
+    const elem = Array.from(html.querySelectorAll('[data-tab="main"] .form-group')).at(-1);
     this._applyHtml(app, elem);
   }
 
@@ -93,13 +64,10 @@ export class ArmsReachFormConfig {
     if (!elem) {
       return;
     }
-    const object = app?.object?._object ?? app?.object;
+    const object = app.document ?? app.object?._object ?? app.object;
     const tagDocument = object?.document ?? object;
 
-    let range =
-      //foundry.utils.getProperty(tagDocument, `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.RANGE}`) || 0;
-      tagDocument.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || 0; //not strictly necessary here but for the sake uniformity
-    // let isEnabled = foundry.utils.getProperty(tagDocument, `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.ENABLED}`) || false;
+    const range = Number(tagDocument?.getFlag?.(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE)) || 0;
 
     let fieldset = `
         <fieldset>
@@ -116,19 +84,10 @@ export class ArmsReachFormConfig {
         </fieldset>
         `;
 
-    // <div class="form-group">
-    //         <label for="flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.ENABLED}">
-    //             Arms Reach Enabled ?
-    //         </label>
-    //         <div class="form-fields">
-    //             <input name="flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.ENABLED}" type="checkbox" ${isEnabled ? "checked" : ""} data-dtype="Boolean">
-    //         </div>
-    // </div>
-
     if (insertBefore) {
-      $(fieldset).insertBefore(elem);
+      elem.insertAdjacentHTML("beforebegin", fieldset);
     } else {
-      elem.append(fieldset);
+      elem.insertAdjacentHTML("beforeend", fieldset);
     }
   }
 }

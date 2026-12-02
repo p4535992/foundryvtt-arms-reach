@@ -1,337 +1,115 @@
-import { DoorsReach } from "./DoorsReach.js";
-import { DrawingsReach } from "./DrawingsReach.js";
-import { LightsReach } from "./LightsReach.js";
-import { NotesReach } from "./NotesReach.js";
-import { SoundsReach } from "./SoundsReach";
-import { StairwaysReach } from "./StairwaysReach.js";
-import { TilesReach } from "./TilesReach.js";
-import { TokensReach } from "./TokensReach.js";
-import { WallsReach } from "./WallsReach.js";
-import { checkElevation } from "./lib/lib.js";
-import CONSTANTS from "./constants.js";
-import Logger from "./lib/Logger.js";
-import DistanceTools from "./lib/DistanceTools.js";
+import { getModuleVersion, MODULE_ID, MODULE_TITLE } from "./constants.js";
+import reachApi from "./reach-api.js";
+import { moduleSocket } from "./socket/module-socket.js";
 
-const API = {
-    async isReachableArr(...inAttributes) {
-        if (!Array.isArray(inAttributes)) {
-            throw Logger.error("isReachable | inAttributes must be of type array");
-        }
-        const [token, placeableObject, maxDistance, useGrid, userId] = inAttributes;
-        const result = await this.isReachable(token, placeableObject, maxDistance, useGrid, userId);
-        return result;
-    },
+/** The public interface registered at game.modules.get(MODULE_ID).api. */
+export class ModuleApi {
+  #status = "initializing";
+  #error = null;
+  #whenReady;
+  #resolveReady;
+  #rejectReady;
+  #opening = null;
+  #openApplication;
+  #socket;
 
-    async isReachableByTagArr(...inAttributes) {
-        if (!Array.isArray(inAttributes)) {
-            throw Logger.error("isReachableByTag | inAttributes must be of type array");
-        }
-        const [token, tag, maxDistance, useGrid, userId] = inAttributes;
-        const result = await this.isReachableByTag(token, tag, maxDistance, useGrid, userId);
-        return result;
-    },
+  constructor({ openApplication = openModuleSettings, socket = moduleSocket } = {}) {
+    this.#openApplication = openApplication;
+    this.#socket = socket;
+    this.#whenReady = new Promise((resolve, reject) => {
+      this.#resolveReady = resolve;
+      this.#rejectReady = reject;
+    });
+    // Startup reports failures even when no external consumer is waiting yet.
+    void this.#whenReady.catch(() => {});
+  }
 
-    async isReachableByIdArr(...inAttributes) {
-        if (!Array.isArray(inAttributes)) {
-            throw Logger.error("isReachableById | inAttributes must be of type array");
-        }
-        const [token, placeableObjectId, maxDistance, useGrid, userId] = inAttributes;
-        const result = await this.isReachableById(token, placeableObjectId, maxDistance, useGrid, userId);
-        return result;
-    },
+  get id() {
+    return MODULE_ID;
+  }
 
-    async isReachableByIdOrNameArr(...inAttributes) {
-        if (!Array.isArray(inAttributes)) {
-            throw Logger.error("isReachableByIdOrName | inAttributes must be of type array");
-        }
-        const [token, placeableObjectIdOrName, maxDistance, useGrid, userId] = inAttributes;
-        const result = await this.isReachableByIdOrName(token, placeableObjectIdOrName, maxDistance, useGrid, userId);
-        return result;
-    },
+  get title() {
+    return MODULE_TITLE;
+  }
 
-    isReachableByTag(token, tag, maxDistance = 0, useGrid = false, userId = undefined) {
-        if (!game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active) {
-            Logger.warn(
-                `The module '${CONSTANTS.TAGGER_MODULE_ID}' is not active can't use the API 'isReachableByTag'`,
-                true,
-            );
-            return false;
-        } else {
-            const placeableObjects = Tagger?.getByTag(tag, { caseInsensitive: true }) || undefined;
-            if (!placeableObjects) {
-                return false;
-            }
-            return this.isReachable(token, placeableObjects[0], maxDistance, useGrid, userId);
-        }
-    },
+  get version() {
+    return getModuleVersion();
+  }
 
-    isReachableById(token, placeableObjectId, maxDistance = 0, useGrid = false, userId = undefined) {
-        // const sceneId = game.scenes?.current?.id;
-        const objects = this._getObjectsFromScene(game.scenes?.current);
-        const object = objects.filter((obj) => {
-            obj.id === placeableObjectId;
-        })[0];
-        if (!object) {
-            Logger.warn(
-                `No placeable object find for the id '${placeableObjectId}' can't use the API 'isReachableById'`,
-                true,
-            );
-            return false;
-        }
-        return this.isReachable(token, object, maxDistance, useGrid, userId);
-    },
+  get ready() {
+    return this.#status === "ready";
+  }
 
-    isReachableByIdOrName(token, placeableObjectIdOrName, maxDistance = 0, useGrid = false, userId = undefined) {
-        // const sceneId = game.scenes?.current?.id;
-        const objects = this._getObjectsFromScene(game.scenes?.current);
-        const object = this._retrieveFromIdOrName(objects, placeableObjectIdOrName);
-        if (!object) {
-            Logger.warn(
-                `No placeable object find for the id '${placeableObjectIdOrName}' can't use the API 'isReachableByIdOrName'`,
-                true,
-            );
-            return false;
-        }
-        return this.isReachable(token, object, maxDistance, useGrid, userId);
-    },
+  get status() {
+    return this.#status;
+  }
 
-    isReachable(token, placeableObject, maxDistance = 0, useGrid = false, userId = undefined) {
-        // const userId = game.users?.find((u:User) => return u.id = gameUserId)[0];
-        let relevantDocument = placeableObject?.document ? placeableObject?.document : placeableObject;
-        // if (placeableObject instanceof PlaceableObject) {
-        // 	relevantDocument = placeableObject?.document;
-        // } else {
-        // 	relevantDocument = placeableObject;
-        // }
-        let isInReach = false;
-        if (relevantDocument instanceof TokenDocument) {
-            const tokenTarget = canvas.tokens?.placeables?.find((token) => {
-                return token.id === placeableObject.id;
-            });
-            isInReach = TokensReach.globalInteractionDistance(token, tokenTarget, maxDistance, useGrid, userId);
-        } else if (relevantDocument instanceof AmbientLightDocument) {
-            const ambientLightTarget = canvas.lighting?.placeables?.find((ambientLight) => {
-                return ambientLight.id === placeableObject.id;
-            });
-            isInReach = LightsReach.globalInteractionDistance(token, ambientLightTarget, maxDistance, useGrid, userId);
-        } else if (relevantDocument instanceof AmbientSoundDocument) {
-            const ambientSoundTarget = canvas.sounds?.placeables?.find((ambientSound) => {
-                return ambientSound.id === placeableObject.id;
-            });
-            isInReach = SoundsReach.globalInteractionDistance(token, ambientSoundTarget, maxDistance, useGrid, userId);
-            // } else if(relevantDocument instanceof MeasuredTemplateDocument){
-            //   const measuredTarget = <MeasuredTemplate>canvas.templates?.placeables?.find((x:MeasuredTemplate) => {return x.id === placeableObject.id;});
-            //   isInReach = MeasuredsReach.globalInteractionDistance(token,ambientSoundTarget);
-        } else if (relevantDocument instanceof TileDocument) {
-            const tileTarget = canvas.tiles?.placeables?.find((tile) => {
-                return tile.id === placeableObject.id;
-            });
-            isInReach = TilesReach.globalInteractionDistance(token, tileTarget, maxDistance, useGrid, userId);
-        } else if (relevantDocument instanceof WallDocument) {
-            const doorControlTarget = canvas.controls?.doors?.children.find((pixiDisplayObject) => {
-                return pixiDisplayObject.wall.id === placeableObject.id;
-            });
-            if (doorControlTarget) {
-                isInReach = DoorsReach.globalInteractionDistance(
-                    token,
-                    doorControlTarget,
-                    false,
-                    maxDistance,
-                    useGrid,
-                    userId,
-                );
-            } else {
-                const wallTarget = canvas.walls?.placeables?.find((wall) => {
-                    return wall.id === placeableObject.id;
-                });
-                isInReach = WallsReach.globalInteractionDistance(token, wallTarget, maxDistance, useGrid, userId);
-            }
-        } else if (relevantDocument instanceof DrawingDocument) {
-            const drawingTarget = canvas.drawings?.placeables?.find((drawing) => {
-                return drawing.id === placeableObject.id;
-            });
-            isInReach = DrawingsReach.globalInteractionDistance(token, drawingTarget, maxDistance, useGrid, userId);
-        } else if (relevantDocument instanceof NoteDocument) {
-            const noteTarget = canvas.notes?.placeables?.find((note) => {
-                return note.id === placeableObject.id;
-            });
-            isInReach = NotesReach.globalInteractionDistance(token, noteTarget, maxDistance, useGrid, userId);
-        } else if (relevantDocument?.name === "Stairway" || relevantDocument?.documentName === "Stairway") {
-            const stairwayTarget = canvas.stairways?.placeables?.find((stairwayPlaceableObject) => {
-                return stairwayPlaceableObject.id === placeableObject.id;
-            });
-            isInReach = StairwaysReach.globalInteractionDistanceSimple(
-                token,
-                { x: stairwayTarget.x, y: stairwayTarget.y },
-                maxDistance,
-                useGrid,
-                userId,
-            );
-        } else {
-            Logger.warn(` The document '${relevantDocument?.name}' is not supported from the API 'isReachable'`, true);
-        }
-        return isInReach;
-    },
+  get error() {
+    return this.#error;
+  }
 
-    isReachableByTagUniversal(placeableObjectSource, tag, maxDistance = 0, useGrid = false, userId = undefined) {
-        if (!game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active) {
-            Logger.warn(
-                `The module '${CONSTANTS.TAGGER_MODULE_ID}' is not active can't use the API 'isReachableByTagUniversal'`,
-                true,
-            );
-            return false;
-        } else {
-            const placeableObjects = Tagger?.getByTag(tag, { caseInsensitive: true }) || undefined;
-            if (!placeableObjects) {
-                return false;
-            }
-            return this.isReachableUniversal(placeableObjectSource, placeableObjects[0], maxDistance, useGrid, userId);
-        }
-    },
+  get whenReady() {
+    return this.#whenReady;
+  }
 
-    isReachableByIdUniversal(
-        placeableObjectSource,
-        placeableObjectId,
-        maxDistance = 0,
-        useGrid = false,
-        userId = undefined,
-    ) {
-        // const sceneId = game.scenes?.current?.id;
-        const objects = this._getObjectsFromScene(game.scenes?.current);
-        const object = objects.filter((obj) => {
-            obj.id === placeableObjectId;
-        })[0];
-        if (!object) {
-            Logger.warn(
-                `No placeable object find for the id '${placeableObjectId}' can't use the API 'isReachableByIdUniversal'`,
-                true,
-            );
-            return false;
-        }
-        return this.isReachableUniversal(placeableObjectSource, object, maxDistance, useGrid, userId);
-    },
+  get socket() {
+    return this.#socket;
+  }
 
-    isReachableByIdOrNameUniversal(
-        placeableObjectSource,
-        placeableObjectIdOrName,
-        maxDistance = 0,
-        useGrid = false,
-        userId = undefined,
-    ) {
-        // const sceneId = game.scenes?.current?.id;
-        const objects = this._getObjectsFromScene(game.scenes?.current);
-        const object = this._retrieveFromIdOrName(objects, placeableObjectIdOrName);
-        if (!object) {
-            Logger.warn(
-                `No placeable object find for the id '${placeableObjectIdOrName}' can't use the API 'isReachableByIdOrNameUniversal'`,
-                true,
-            );
-            return false;
-        }
-        return this.isReachableUniversal(placeableObjectSource, object, maxDistance, useGrid, userId);
-    },
+  getStatus() {
+    return {
+      id: this.id,
+      title: this.title,
+      version: this.version,
+      ready: this.ready,
+      status: this.status,
+      socketActive: this.#socket?.active ?? false,
+      socketProvider: this.#socket?.active ? this.#socket.provider : null,
+    };
+  }
 
-    isReachableUniversal(
-        placeableObjectSource,
-        placeableObjectTarget,
-        maxDistance = 0,
-        useGrid = false,
-        userId = undefined,
-    ) {
-        // const userId = game.users?.find((u:User) => return u.id = gameUserId)[0];
-        if (game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault")) {
-            const res = checkElevation(placeableObjectSource, placeableObjectTarget);
-            if (!res) {
-                Logger.warn(
-                    `The token '${placeableObjectSource.name}' is not on the elevation range of this placeable object`,
-                );
-                return false;
-            }
-        }
+  async open() {
+    await this.#whenReady;
+    this.#opening ??= Promise.resolve().then(this.#openApplication);
+    const operation = this.#opening;
+    try {
+      return await operation;
+    } finally {
+      if (this.#opening === operation) this.#opening = null;
+    }
+  }
 
-        const canInteractB = DistanceTools.canInteract(targetPlaceableObject, selectedToken, maxDistance, {
-            closestPoint: true,
-            includez: true,
-            useGrid: useGrid,
-        });
-        if (!canInteractB) {
-            const tokenName = getCharacterName(selectedToken);
-            if (tokenName) {
-                interactionFailNotification(
-                    Logger.i18nFormat(`${CONSTANTS.MODULE_ID}.doorNotInReachFor`, {
-                        tokenName: tokenName,
-                    }),
-                );
-            } else {
-                interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.doorNotInReach`));
-            }
-        }
-        return canInteractB;
-    },
+  openSettings() {
+    return this.open();
+  }
 
-    // ==========================================
-    // UTILITY
-    // ==========================================
+  /** @internal Called by the module lifecycle after all services are ready. */
+  _markReady() {
+    if (this.#status !== "initializing") return;
+    this.#status = "ready";
+    this.#resolveReady(this);
+  }
 
-    _getObjectsFromScene(scene) {
-        return [
-            ...Array.from(scene.tokens),
-            ...Array.from(scene.lights),
-            ...Array.from(scene.sounds),
-            ...Array.from(scene.templates),
-            ...Array.from(scene.tiles),
-            ...Array.from(scene.walls),
-            ...Array.from(scene.drawings),
+  /** @internal Preserve the original startup failure for API consumers. */
+  _failInitialization(error) {
+    if (this.#status !== "initializing") return;
+    this.#error = error instanceof Error ? error : new Error(String(error));
+    this.#status = "failed";
+    this.#rejectReady(this.#error);
+  }
+}
 
-            ...Array.from(scene.stairways), // Add module stairways...
-        ]
-            .deepFlatten()
-            .filter(Boolean);
-    },
+let settingsApplication;
 
-    _retrieveFromIdOrName(placeables, IdOrName) {
-        let target;
-        if (!placeables || placeables.length === 0) {
-            return target;
-        }
-        if (!IdOrName) {
-            return target;
-        }
-        target = placeables?.find((x) => {
-            return x && x.id?.toLowerCase() === IdOrName.toLowerCase();
-        });
-        if (!target) {
-            target = placeables?.find((x) => {
-                return x && x.name?.toLowerCase() === IdOrName.toLowerCase();
-            });
-        }
-        if (!target) {
-            target = placeables?.find((x) => {
-                return x && x.label?.toLowerCase() === IdOrName.toLowerCase();
-            });
-        }
-        if (!target) {
-            target = placeables?.find((x) => {
-                return x && x.name?.toLowerCase() === IdOrName.toLowerCase();
-            });
-        }
-        if (!target) {
-            target = placeables?.find((x) => {
-                return x && x.text?.toLowerCase() === IdOrName.toLowerCase();
-            });
-        }
-        if (!target) {
-            target = placeables?.find((x) => {
-                return x && x.label?.toLowerCase() === IdOrName.toLowerCase();
-            });
-        }
-        if (!target) {
-            target = placeables?.find((x) => {
-                return x && x.entryId?.toLowerCase() === IdOrName.toLowerCase();
-            });
-        }
-        return target;
-    },
-};
+async function openModuleSettings() {
+  if (!settingsApplication) {
+    const { ModuleSettingsApplication } = await import("./applications/module-settings.js");
+    settingsApplication = new ModuleSettingsApplication();
+  }
+  await settingsApplication.render({ force: true });
+  return settingsApplication;
+}
 
-export default API;
+export const moduleApi = Object.assign(new ModuleApi(), reachApi);
+export const markModuleReady = () => moduleApi._markReady();
+export const failModuleInitialization = (error) => moduleApi._failInitialization(error);
