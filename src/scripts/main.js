@@ -6,6 +6,7 @@ import {
   checkTaggerForAmrsreachForLight,
   checkTaggerForAmrsreachForNote,
   checkTaggerForAmrsreachForSound,
+  checkTaggerForAmrsreachForStairway,
   checkTaggerForAmrsreachForTile,
   checkTaggerForAmrsreachForToken,
   checkTaggerForAmrsreachForWall,
@@ -112,6 +113,12 @@ export const readyReach = async () => {
       Hooks.on("PreStairwayTeleport", (data) => {
         if (game.settings.get(CONSTANTS.MODULE_ID, "enableStairwaysIntegration")) {
           const { sourceData, selectedTokenIds, userId } = data;
+          const stairway = canvas.stairways?.placeables?.find(
+            (placeable) => placeable.id === (sourceData?._id ?? sourceData?.id),
+          );
+          if (!stairway && (!Number.isFinite(sourceData?.x) || !Number.isFinite(sourceData?.y))) return false;
+          const source = stairway ?? { ...sourceData, documentName: "Stairway", parent: canvas.scene };
+          if (taggerModuleActive && !checkTaggerForAmrsreachForStairway(stairway?.document ?? source)) return true;
           let tokenSelected;
 
           tokenSelected = getFirstPlayerTokenSelected();
@@ -141,7 +148,7 @@ export const readyReach = async () => {
               characterToken = getFirstPlayerToken();
             }
           }
-          const result = StairwaysReach.globalInteractionDistance(characterToken, sourceData, 0, false, userId);
+          const result = StairwaysReach.globalInteractionDistance(characterToken, source, 0, false, userId);
           if (!doNotReselectIfGM) {
             reselectTokenAfterInteraction(tokenSelected);
           }
@@ -154,97 +161,26 @@ export const readyReach = async () => {
   }
 };
 
-export let currentTokenForToken = undefined;
+export let currentTokenForToken;
+let clickedToken;
 
-export const TokenPrototypeOnClickLeftHandler = async function (wrapped, ...args) {
-  if (game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) {
-    const token = this;
-    // let tokenSelected;
-
-    // tokenSelected = getFirstPlayerTokenSelected();
-    // if (!tokenSelected) {
-    // 	tokenSelected = getFirstPlayerToken();
-    // }
-    if (!currentTokenForToken) {
-      currentTokenForToken = token;
-    }
-    // else {
-    // 	currentTokenForToken = undefined;
-    // }
-  }
+export const TokenPrototypeOnClickLeftHandler = function (wrapped, ...args) {
+  clickedToken = this;
+  currentTokenForToken = getFirstPlayerTokenSelected() ?? getFirstPlayerTokenNo(this);
   return wrapped(...args);
 };
 
-export const TokenPrototypeOnClickLeft2Handler = async function (wrapped, ...args) {
-  if (game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) {
-    const token = this;
-
-    let range = token.document.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || 0; //foundry.utils.getProperty(token, `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.RANGE}`) || 0;
-
-    // const prefixToCheck = game.settings.get(CONSTANTS.MODULE_ID, "tokensIntegrationByPrefix");
-    // const isTokenNameChecked = getCharacterName(token)?.startsWith(prefixToCheck);
-    // lootsheetnpc5e/template/npc-sheet.html
-    // const isNPCLootSheet = token.document.actor?.sheet?.template.includes("lootsheetnpc5e/template/npc-sheet.html");
-    // const enableNPCLootSheet = game.settings.get(CONSTANTS.MODULE_ID, "tokensIntegrationWithLootSheet");
-    if (
-      range > 0 ||
-      // isTokenNameChecked ||
-      // isNPCLootSheet || //  && enableNPCLootSheet
-      (taggerModuleActive && checkTaggerForAmrsreachForToken(token))
-    ) {
-      // const nameSourceToken = game.settings.get(CONSTANTS.MODULE_ID, "tokensIntegrationExplicitName");
-      let tokenSelected;
-
-      // if (nameSourceToken) {
-      //     tokenSelected = canvas.tokens?.placeables.find(
-      //         (tokenTmp) => tokenTmp.name === nameSourceToken || tokenTmp.document.name === nameSourceToken,
-      //     );
-      // } else {
-      if (currentTokenForToken?.id !== token.id) {
-        tokenSelected = currentTokenForToken;
-        reselectTokenAfterInteraction(tokenSelected);
-      }
-      if (!tokenSelected) {
-        tokenSelected = getFirstPlayerTokenSelectedNo(currentTokenForToken);
-        if (!tokenSelected) {
-          tokenSelected = getFirstPlayerTokenNo(currentTokenForToken);
-        }
-      }
-      // }
-
-      // Check if no token is selected and you are the GM avoid the distance calculation
-      let doNotReselectIfGM = false;
-      if (
-        (!canvas.tokens?.controlled && game.user?.isGM) ||
-        (canvas.tokens?.controlled?.length <= 0 && game.user?.isGM) ||
-        (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnTokens") && game.user?.isGM)
-      ) {
-        doNotReselectIfGM = true;
-      }
-      if (taggerModuleActive && !checkTaggerForAmrsreachForToken(token)) {
-        if (!doNotReselectIfGM) {
-          reselectTokenAfterInteraction(tokenSelected);
-        }
-        currentTokenForToken = undefined;
-        return wrapped(...args);
-      }
-      const isInReach = await TokensReach.globalInteractionDistance(tokenSelected, token);
-      if (!doNotReselectIfGM) {
-        reselectTokenAfterInteraction(tokenSelected);
-      }
-      if (!isInReach) {
-        currentTokenForToken = undefined;
-        return;
-      } else {
-        currentTokenForToken = undefined;
-      }
-    } else {
-      currentTokenForToken = undefined;
-    }
-  } else {
-    currentTokenForToken = undefined;
-  }
-  return wrapped(...args);
+export const TokenPrototypeOnClickLeft2Handler = function (wrapped, ...args) {
+  const prior = clickedToken === this ? currentTokenForToken : undefined;
+  currentTokenForToken = clickedToken = undefined;
+  if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) return wrapped(...args);
+  if (taggerModuleActive && !checkTaggerForAmrsreachForToken(this)) return wrapped(...args);
+  const source = prior ?? getFirstPlayerTokenSelectedNo(this) ?? getFirstPlayerTokenNo(this);
+  if (!source && !game.user?.isGM) return;
+  const reachable = TokensReach.globalInteractionDistance(source, this);
+  if (source && (!game.user?.isGM || game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnTokens")))
+    reselectTokenAfterInteraction(source);
+  if (reachable) return wrapped(...args);
 };
 
 let currentTokenForNote = undefined;
@@ -335,22 +271,10 @@ export const DoorControlPrototypeOnMouseDownHandler = async function (wrapped, .
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      // Bug fix not sure why i need to do this
-
-      if (doorControl.wall.document.ds === CONST.WALL_DOOR_STATES.LOCKED) {
-        // TODO ADD INTEGRATION FOR V11 DISABLE SOUND FOR LOCKED DOOR
-        // Door Lock
-      }
       return;
     }
   }
 
-  // YOU NEED THIS ANYWAY FOR A STRANGE BUG WITH OVERRIDE AND SOUND OF DOOR
-  //if(game.settings.get(MODULE_ID, "enableAmbientDoor")) {
-  //  AmbientDoors.onDoorMouseDownCheck(doorControl);
-  //}
-  // Call original method
-  //return originalMethod.apply(this,arguments);
   return wrapped(...args);
 };
 
@@ -524,7 +448,7 @@ export const DrawingPrototypeOnClickLeftHandler = async function (wrapped, ...ar
     if (
       (!canvas.tokens?.controlled && game.user?.isGM) ||
       (canvas.tokens?.controlled?.length <= 0 && game.user?.isGM) ||
-      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnStairways") && game.user?.isGM)
+      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnDrawings") && game.user?.isGM)
     ) {
       doNotReselectIfGM = true;
     }
@@ -561,7 +485,7 @@ export const TilePrototypeOnClickLeftHandler = function (wrapped, ...args) {
     if (
       (!canvas.tokens?.controlled && game.user?.isGM) ||
       (canvas.tokens?.controlled?.length <= 0 && game.user?.isGM) ||
-      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnStairways") && game.user?.isGM)
+      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnTiles") && game.user?.isGM)
     ) {
       doNotReselectIfGM = true;
     }

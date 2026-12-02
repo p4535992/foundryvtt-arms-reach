@@ -1,5 +1,9 @@
 {
   "__MODULE_ID__": {
+    "placeableRange": {
+      "label": "Interaction range",
+      "hint": "Use scene units. Set to 0 to use the range configured for this object type."
+    },
     "noCharacterSelected": "No character is selected to interact with a door.",
     "noCharacterSelectedToCenterCamera": "No character is selected to center camera on.",
     "noCharacterSelectedForStairway": "No character is selected to interact with a stairway.",

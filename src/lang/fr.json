@@ -1,5 +1,9 @@
 {
   "__MODULE_ID__": {
+    "placeableRange": {
+      "label": "Portée d’interaction",
+      "hint": "En unités de scène. La valeur 0 utilise la portée définie pour ce type d’objet."
+    },
     "noCharacterSelectedForStairway": "Aucun personnage n'est sélectionné pour interagir avec un escalier.",
     "doorIsInReachButIsLockedFor": "La porte est à portée mais est verrouillée pour ${tokenName}",
     "doorIsInReachButIsLocked": "La porte est à portée mais est verrouillée.",

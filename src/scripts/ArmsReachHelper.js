@@ -187,160 +187,43 @@ export const interactionFailNotification = function (message) {
 /**
  * Returns the first selected token
  */
-export const getFirstPlayerTokenSelected = function () {
-  // Get first token ownted by the player
-  const selectedTokens = canvas.tokens?.controlled;
-  if (!selectedTokens) {
+export function getFirstPlayerTokenSelectedNo(excluded) {
+  const selected = canvas.tokens?.controlled;
+  if (selected?.length !== 1) return null;
+  const token = selected[0];
+  if (token.id === excluded?.id) return null;
+  if (game.settings.get(CONSTANTS.MODULE_ID, "enableInteractionForTokenOwnedByUser") && !token.document.isOwner)
     return null;
-  }
-  if (selectedTokens.length > 1) {
-    //iteractionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
-    return null;
-  }
-  if (selectedTokens.length === 0) {
-    return null;
-  }
-  if (selectedTokens[0] && game.settings.get(CONSTANTS.MODULE_ID, "enableInteractionForTokenOwnedByUser")) {
-    const isPlayerOwned = selectedTokens[0]?.document.isOwner;
-    if (!isPlayerOwned) {
-      return null;
-    } else {
-      return selectedTokens[0];
-    }
-  } else {
-    return selectedTokens[0];
-  }
-};
+  return token;
+}
 
-/**
- * Returns the first selected token
- */
-export const getFirstPlayerTokenSelectedNo = function (noToken) {
-  // Get first token ownted by the player
-  const selectedTokens = canvas.tokens?.controlled;
-  if (!selectedTokens) {
-    return null;
-  }
-  if (selectedTokens.length > 1) {
-    //iteractionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
-    return null;
-  }
-  if (selectedTokens.length === 0) {
-    return null;
-  }
-  if (selectedTokens[0] && game.settings.get(CONSTANTS.MODULE_ID, "enableInteractionForTokenOwnedByUser")) {
-    const isPlayerOwned = selectedTokens[0]?.document.isOwner;
-    if (!isPlayerOwned) {
-      return null;
-    } else {
-      return selectedTokens[0]?.id !== noToken?.id ? selectedTokens[0] : null;
-    }
-  } else {
-    return selectedTokens[0]?.id !== noToken?.id ? selectedTokens[0] : null;
-  }
-};
+export function getFirstPlayerTokenSelected() {
+  return getFirstPlayerTokenSelectedNo();
+}
 
-/**
- * Returns a list of selected (or owned, if no token is selected)
- * note: ex getSelectedOrOwnedToken
- */
-export const getFirstPlayerToken = function () {
-  // Get controlled token
-  let token;
-  const selectedTokens = canvas.tokens?.controlled;
-  if (!selectedTokens) {
+/** Resolve one source token, optionally excluding the clicked target from the fallback. */
+export function getFirstPlayerTokenNo(excluded) {
+  const layer = canvas.tokens;
+  if (!layer?.controlled || layer.controlled.length > 1) return null;
+  if (layer.controlled.length && layer.controlled[0].id !== excluded?.id) return getFirstPlayerTokenSelected();
+  if (!game.settings.get(CONSTANTS.MODULE_ID, "useOwnedTokenIfNoTokenIsSelected")) return null;
+  const characterId = game.user?.character?.id;
+  const allowed = (token) => token.id !== excluded?.id;
+  const assigned =
+    characterId && layer.placeables?.find((token) => allowed(token) && token.document.actorId === characterId);
+  const token = assigned || layer.ownedTokens?.find(allowed);
+  if (
+    !token ||
+    (game.settings.get(CONSTANTS.MODULE_ID, "enableInteractionForTokenOwnedByUser") && !token.document.isOwner)
+  )
     return null;
-  }
-  if (selectedTokens.length > 1) {
-    //iteractionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
-    return null;
-  }
-  if (selectedTokens.length === 0) {
-    if (game.settings.get(CONSTANTS.MODULE_ID, "useOwnedTokenIfNoTokenIsSelected")) {
-      if (!selectedTokens.length || selectedTokens.length === 0) {
-        // If no token is selected use the token of the users character
-        token = canvas.tokens?.placeables.find((token) => token.document.actorId === game.user?.character?.id);
-      }
-      // If no token is selected use the first owned token of the users character you found
-      if (!token) {
-        token = canvas.tokens?.ownedTokens[0];
-      }
-    }
-  } else {
-    // If exactly one token is selected, take that
-    token = selectedTokens[0];
-  }
-  if (!token) {
-    return null;
-  }
-  if (token && game.settings.get(CONSTANTS.MODULE_ID, "enableInteractionForTokenOwnedByUser")) {
-    const isPlayerOwned = token.document.isOwner;
-    if (!isPlayerOwned) {
-      return null;
-    } else {
-      return token;
-    }
-  } else {
-    return token;
-  }
-};
+  return token;
+}
 
-/**
- * Returns a list of selected (or owned, if no token is selected)
- * note: ex getSelectedOrOwnedToken
- */
-export const getFirstPlayerTokenNo = function (noToken) {
-  // Get controlled token
-  let token;
-  const selectedTokens = canvas.tokens?.controlled;
-  if (!selectedTokens) {
-    return null;
-  }
-  if (selectedTokens.length > 1) {
-    //iteractionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
-    return null;
-  }
-  if (selectedTokens.length === 0) {
-    if (game.settings.get(CONSTANTS.MODULE_ID, "useOwnedTokenIfNoTokenIsSelected")) {
-      if (!selectedTokens.length || selectedTokens.length === 0) {
-        // If no token is selected use the token of the users character
-        token = canvas.tokens?.placeables.find(
-          (token) => token.document.actorId === game.user?.character?.id && token.id !== noToken.id,
-        );
-      }
-      // If no token is selected use the first owned token of the users character you found
-      if (!token) {
-        for (const tok of canvas.tokens?.ownedTokens ?? []) {
-          if (tok.id !== noToken.id) {
-            token = tok;
-            break;
-          }
-        }
-        // token = canvas.tokens?.ownedTokens[0];
-      }
-    }
-  } else {
-    // If exactly one token is selected, take that
-    token = selectedTokens[0];
-  }
-  if (!token) {
-    return null;
-  }
-  if (token && game.settings.get(CONSTANTS.MODULE_ID, "enableInteractionForTokenOwnedByUser")) {
-    const isPlayerOwned = token.document.isOwner;
-    if (!isPlayerOwned) {
-      return null;
-    } else {
-      return token;
-    }
-  } else {
-    return token;
-  }
-};
+export function getFirstPlayerToken() {
+  return getFirstPlayerTokenNo();
+}
 
-/**
- * Check if active document is the canvas
- */
 export const isFocusOnCanvas = function () {
   if (
     !document.activeElement ||

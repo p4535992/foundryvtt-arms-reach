@@ -140,45 +140,20 @@ export const DoorsReach = {
     if (!token) {
       return null;
     }
-    // Max distance definition
-    // const gridSize = canvas.dimensions?.size;
-
-    // Shortest dist
-    let closestDoor = null; // is a doorcontrol
-    for (let i = 0; i < canvas.scene?.walls.contents.length; i++) {
-      const wall = canvas.scene?.walls.contents[i];
-
-      if (wall.door > 0) {
-        const door = canvas.controls?.doors?.children.find((pixiDisplayObject) => {
-          return pixiDisplayObject.wall.id === wall.id;
-        });
-        // if (!door.visible) {
-        //   continue;
-        // }
-        if (!door) continue;
-        let globalInteraction = game.settings.get(CONSTANTS.MODULE_ID, "doorInteractionMeasurement");
-        let range = wall.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || 0;
-        globalInteraction = range > 0 ? range : globalInteraction;
-
-        if (game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault")) {
-          const res = checkElevation(token, wall);
-          if (!res) {
-            Logger.warn(
-              `The token '${getCharacterName(token)}' is not on the elevation range of this placeable object`,
-            );
-            return false;
-          }
-        }
-
-        const canInteractB = DistanceTools.canInteract(door, token, globalInteraction, {
-          closestPoint: true,
-          includez: true,
-          useGrid: false,
-        });
-        if (canInteractB) {
-          closestDoor = door;
-          break;
-        }
+    const defaultRange = game.settings.get(CONSTANTS.MODULE_ID, "doorInteractionMeasurement");
+    const checkHeight = game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault");
+    let closestDoor;
+    let shortest = Infinity;
+    for (const door of canvas.controls?.doors?.children ?? []) {
+      const wall = door.wall?.document;
+      if (!wall?.door || door.visible === false) continue;
+      if (checkHeight && !checkElevation(token, door)) continue;
+      const override = wall.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE);
+      const range = override > 0 ? override : defaultRange;
+      const distance = DistanceTools.distancebetween(door, token, { closestPoint: true, includez: true });
+      if (distance <= range && distance < shortest) {
+        closestDoor = door;
+        shortest = distance;
       }
     }
 

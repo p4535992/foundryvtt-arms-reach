@@ -1,5 +1,9 @@
 {
   "__MODULE_ID__": {
+    "placeableRange": {
+      "label": "Alcance de interação",
+      "hint": "Em unidades da cena. Use 0 para aplicar o alcance configurado para este tipo de objeto."
+    },
     "quick-settings": {
       "title": "Configurações Rápidas da Sobreposição de Alcance de Combate",
       "title-hint": " ",

@@ -16,7 +16,7 @@ export const StairwaysReach = {
     // Check if no token is selected and you are the GM avoid the distance calculation
     if (
       (selectedCount === 0 && isGM) ||
-      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnDoors") && isGM)
+      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnStairways") && isGM)
     ) {
       return true;
     }

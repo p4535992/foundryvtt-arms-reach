@@ -6,6 +6,10 @@
 
 - Adopt the Foundry 14 module template, including its native queries, development tools and release workflows.
 
+- Add a localized range editor to supported configuration sheets, with a dedicated tab on tabbed sheets and a field inside the scrollable body on single-page sheets.
+- Measure reach to the full wall segment and fix grid interval conversion, nearest-door keyboard interaction and door elevation checks.
+- Apply token and stairway checks consistently, preserve the original source token on double-click and handle missing macro targets.
+
 ### 14.0.0 (BETA)
 
 - Fix ApplicationV2 config sheet injection (v13+) + bump Foundry v14 compat https://github.com/p4535992/foundryvtt-arms-reach/pull/110

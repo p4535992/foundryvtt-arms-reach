@@ -3,7 +3,14 @@ import test from "node:test";
 import { DoorsReach } from "../src/scripts/DoorsReach.js";
 import { moduleApi } from "../src/scripts/api.js";
 import { MODULE_ID } from "../src/scripts/constants.js";
-import { registerReachWrappers } from "../src/scripts/main.js";
+import { registerKeyBindings } from "../src/scripts/reach-settings.js";
+import DistanceTools from "../src/scripts/lib/DistanceTools.js";
+import {
+  TokenPrototypeOnClickLeftHandler,
+  TokenPrototypeOnClickLeft2Handler,
+  readyReach,
+  registerReachWrappers,
+} from "../src/scripts/main.js";
 import { registerSocketHandlers } from "../src/scripts/socket/handlers.js";
 import { moduleSocket } from "../src/scripts/socket/module-socket.js";
 
@@ -155,4 +162,160 @@ test("the nearest-door keybinding supplies the top-level primary button expected
     canvas: { scene, controls: { doors: { children: [control] } } },
   });
   assert.equal(await DoorsReach.interactWithNearestDoor(token), "opened");
+});
+
+test("wall reach follows the segment and the token footprint in either direction", (t) => {
+  installGlobals(t, { game: { modules: new Map() } });
+  const parent = { dimensions: { distance: 5, distancePixels: 20 } };
+  const diagonal = { documentName: "Wall", parent, c: [0, 0, 800, 800] };
+  const token = { documentName: "Token", parent, x: 0, y: 0, width: 1, height: 1, elevation: 0 };
+  const geometry = { closestPoint: true, includez: true };
+  for (const rotation of [0, 90, 180, 270]) {
+    token.rotation = rotation;
+    assert.equal(DistanceTools.distancebetween(diagonal, token, geometry), 0);
+    assert.equal(DistanceTools.distancebetween(token, diagonal, geometry), 0);
+  }
+  token.x = 800;
+  assert.ok(DistanceTools.distancebetween(token, diagonal, geometry) > 20);
+  assert.equal(DistanceTools.distancebetween(diagonal, { ...diagonal, c: [300, 500, 500, 300] }, geometry), 0);
+  assert.equal(DistanceTools.distancebetween(diagonal, { ...diagonal, c: [800, 900, 800, 1000] }, geometry), 5);
+  const point = { ...diagonal, c: [400, 600, 400, 600] };
+  assert.equal(DistanceTools.distancebetween(point, { ...point, c: [400, 700, 400, 700] }, geometry), 5);
+  token.y = 0;
+  token.x = 0;
+  assert.equal(DistanceTools.canInteract(token, { ...token, x: 300 }, 2, { ...geometry, useGrid: true }), false);
+  assert.equal(DistanceTools.canInteract(token, { ...token, x: 300 }, 3, { ...geometry, useGrid: true }), true);
+});
+
+test("the shortcut skips hidden and unreachable doors, then picks the nearest visible segment", async (t) => {
+  const parent = { dimensions: { distancePixels: 20, distance: 5 } };
+  const source = { documentName: "Token", parent, x: 0, y: 0, width: 1, height: 1, elevation: 0 };
+  const clicks = [];
+  function door(id, x, visible = true, range = 0) {
+    const document = { id, documentName: "Wall", parent, c: [x, 0, x, 100], door: 1, getFlag: () => range };
+    return {
+      visible,
+      wall: { id, document },
+      _onMouseDown(event) {
+        assert.equal(event.button, 0);
+        clicks.push(id);
+        return id;
+      },
+    };
+  }
+  const doors = [door("hidden", 0, false), door("flag", 140, true, 1), door("further", 260), door("nearest", 200)];
+  installGlobals(t, {
+    game: {
+      settings: { get: (_id, k) => (k === "doorInteractionMeasurement" ? 10 : k === "autoCheckElevationByDefault") },
+      modules: new Map(),
+    },
+    canvas: { scene: parent, controls: { doors: { children: doors } } },
+  });
+  assert.equal(await DoorsReach.interactWithNearestDoor(source), "nearest");
+  assert.deepEqual(clicks, ["nearest"]);
+});
+
+test("a token double-click measures from the previous selection without requiring Tagger or a flag", (t) => {
+  const parent = { id: "scene", dimensions: { distancePixels: 20, distance: 5 } };
+  const source = {
+    id: "hero",
+    document: { documentName: "Token", id: "hero", parent, x: 0, y: 0, width: 1, height: 1 },
+  };
+  const target = {
+    id: "chest",
+    name: "chest",
+    document: { ...source.document, id: "chest", x: 400, getFlag: () => 0 },
+  };
+  const tokens = { controlled: [source], placeables: [source, target], ownedTokens: [source] };
+  installGlobals(t, {
+    game: {
+      user: { id: "player", isGM: false },
+      modules: new Map(),
+      i18n: { localize: (k) => k, format: (k) => k },
+      settings: { get: (_id, k) => (k === "tokenInteractionMeasurement" ? 5 : k === "enableTokensIntegration") },
+    },
+    canvas: { tokens, scene: parent },
+  });
+  const click = () => {
+    tokens.controlled = [target];
+  };
+  const open = () => "sheet";
+  TokenPrototypeOnClickLeftHandler.call(target, click);
+  assert.equal(TokenPrototypeOnClickLeft2Handler.call(target, open), undefined);
+  tokens.controlled = [source];
+  target.document.x = 150;
+  TokenPrototypeOnClickLeftHandler.call(target, click);
+  assert.equal(TokenPrototypeOnClickLeft2Handler.call(target, open), "sheet");
+});
+
+test("missing rendered targets, foreign scenes and empty Tagger matches return false", (t) => {
+  const doc = { documentName: "Token", parent: { id: "here" }, id: "missing" };
+  installGlobals(t, {
+    canvas: { scene: { id: "here" }, tokens: { placeables: [] } },
+    game: { modules: new Map([["tagger", { active: true }]]), settings: { get: () => true } },
+    Tagger: { getByTag: () => [] },
+  });
+  assert.equal(moduleApi.isReachable(null, doc), false);
+  assert.equal(moduleApi.isReachable(null, { ...doc, parent: { id: "elsewhere" } }), false);
+  assert.equal(moduleApi.isReachableByTagUniversal(doc, "absent", 5), false);
+});
+
+test("the Stairways hook measures raw departure coordinates and uses the stairway GM setting", async (t) => {
+  const scene = { id: "scene", dimensions: { distancePixels: 20, distance: 5 } };
+  const source = {
+    id: "hero",
+    name: "hero",
+    document: { documentName: "Token", id: "hero", parent: scene, x: 0, y: 0, width: 1, height: 1, elevation: 0 },
+  };
+  const enabled = new Set([
+    "enableArmsReach",
+    "enableStairwaysIntegration",
+    "globalInteractionDistanceForGMOnStairways",
+  ]);
+  let beforeTeleport;
+  installGlobals(t, {
+    game: {
+      user: { id: "gm", isGM: true },
+      modules: new Map([["stairways", { active: true }]]),
+      settings: { get: (_id, k) => (k === "stairwayInteractionMeasurement" ? 2.5 : enabled.has(k)) },
+      i18n: { localize: (k) => k, format: (k) => k },
+    },
+    canvas: { scene, tokens: { placeables: [source], controlled: [source] } },
+    Hooks: {
+      on: (name, fn) => {
+        if (name === "PreStairwayTeleport") beforeTeleport = fn;
+      },
+    },
+  });
+  await readyReach();
+  const data = { selectedTokenIds: ["hero"], userId: "gm", sourceData: { x: 50, y: 50 } };
+  assert.equal(beforeTeleport(data), true);
+  assert.equal(beforeTeleport({ ...data, sourceData: { x: 500, y: 50 } }), false);
+  assert.equal(beforeTeleport({ ...data, sourceData: {} }), false);
+  assert.equal(beforeTeleport({ ...data, selectedTokenIds: ["hero", "second"] }), false);
+  enabled.delete("globalInteractionDistanceForGMOnStairways");
+  assert.equal(beforeTeleport({ ...data, sourceData: { x: 500, y: 50 } }), true);
+});
+
+test("players can use the door key and disabling either integration leaves the key free", (t) => {
+  let binding;
+  const enabled = new Set(["enableArmsReach"]);
+  installGlobals(t, {
+    game: {
+      settings: { get: (_id, k) => enabled.has(k) },
+      keybindings: {
+        register: (_id, _name, value) => {
+          binding = value;
+        },
+      },
+    },
+    CONST: { KEYBINDING_PRECEDENCE: { NORMAL: 0 } },
+  });
+  registerKeyBindings();
+  assert.equal(binding.restricted, false);
+  assert.deepEqual(binding.editable, [{ key: "KeyE" }]);
+  assert.equal(binding.onDown(), false);
+  enabled.clear();
+  enabled.add("enableDoorsIntegration");
+  assert.equal(binding.onDown(), false);
 });

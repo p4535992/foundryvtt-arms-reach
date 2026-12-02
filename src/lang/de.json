@@ -1,5 +1,9 @@
 {
   "__MODULE_ID__": {
+    "placeableRange": {
+      "label": "Interaktionsreichweite",
+      "hint": "In Szeneneinheiten. Bei 0 gilt die Reichweite für diesen Objekttyp."
+    },
     "noCharacterSelected": "Kein Charakter f&uuml;r Interaktion ausgew&auml;hlt.",
     "noCharacterSelectedToCenterCamera": "Kein Charakter f&uuml;r Kamerazentrierung ausgew&auml;hlt.",
     "noCharacterSelectedForStairway": "Kein Charakter f&uuml;r Interaktion mit einer Treppe ausgew&auml;hlt.",

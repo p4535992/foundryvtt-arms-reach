@@ -14,262 +14,90 @@
 
 [![Translation status](https://weblate.foundryvtt-hub.com/widgets/arms-reach/-/287x66-black.png)](https://weblate.foundryvtt-hub.com/engage/arms-reach/)
 
-Little Utilities, Arms Reach for door, journal, stairways, token, ecc.
+Arms Reach checks how far a player’s token can reach when interacting with objects on the Foundry canvas. Doors work immediately after activation. A GM can turn on other object types, change their ranges and override the range of an individual object.
 
-This project is born like a upgrade of the project [Arms Reach](https://github.com/psyny/FoundryVTT/tree/master/ArmsReach) ty to [psyny](https://github.com/psyny), in preparation of foundry vtt 0.8.0, but after a while i put some feature here and there and now i got something a little more complex.
+## Install and configure
 
-I'll try to make this module system indipendent , but if anyone has some rule distance computation for a specific system i can put some more settings for manage that.
+1. In Foundry Setup, open **Add-on Modules → Install Module**. Search for **Arms Reach** or paste the [release manifest](https://github.com/p4535992/foundryvtt-arms-reach/releases/latest/download/module.json) into **Manifest URL**.
+2. Launch the world, open **Manage Modules**, enable **Arms Reach** and reload.
+3. In **Configure Settings → Arms Reach**, enable the interactions you want and choose their maximum distances. Reload clients after changing which integrations are active. Distances use the scene’s units, such as feet or metres.
 
-## Known issue/Limitation
+This branch targets Foundry VTT 14. The installer uses the latest published release. A checkout of this branch can be built and linked to a local Foundry installation with the development tools below.
 
-- I know there is some measure distance issue expecially with diagonals, here some details [Can "reach" further to the east](https://github.com/p4535992/foundryvtt-arms-reach/issues/28) and [Not working well with Doors on Diagonal walls](https://github.com/p4535992/foundryvtt-arms-reach/issues/40), **this problem is limited only to the _Door interaction distance calculation_, the current solution for this cases is push the "Shift" button to snap out from the grid movement and move the token these 2 px the distance calculation need to validate the interaction, these cases are so few that i will not spend more time on that, anyone is welcome to ope a PR about it**
-- The module setting "Avoid deselects the controlled token" doesn't work well with the option "Release on left click" of foundry , if you own more than a token you will find yourself to manually reselect the token anyway
-- When you scale a placeable object the event (click, ecc.), are limited only to the original coordinates {x, y} and not the "scaled" image
+## Interactions and defaults
 
-## Installation
+| Target            | Interaction checked                                                                                                                                                                                                     | Initially enabled        |      Default range |
+| ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ | -----------------: |
+| Door              | Click its control to open or close it. Right-click uses Foundry’s lock or unlock action for GMs. The configurable **Open closest door** keybinding defaults to **E** and chooses the nearest visible door within range. | Yes                      |                0.5 |
+| Stairway          | The optional Stairways module’s pre-teleport hook checks the departure point before moving a token.                                                                                                                     | No                       |                2.5 |
+| Map note          | Double-click a note to open its journal. The integration also enables core note display when that setting is available.                                                                                                 | No                       |                2.5 |
+| Token             | Double-click a target token to open its sheet, for example a loot actor. The source is the token controlled before the target was clicked.                                                                              | No                       |                  5 |
+| Ambient light     | Right-click the light control. The optional light-switch integration also checks its switch.                                                                                                                            | No                       |                2.5 |
+| Ambient sound     | Right-click the sound control.                                                                                                                                                                                          | No                       |                2.5 |
+| Drawing           | Click the drawing on its canvas layer.                                                                                                                                                                                  | No                       |                  5 |
+| Tile              | Click the tile on its canvas layer.                                                                                                                                                                                     | No                       |                  5 |
+| Ordinary wall     | Macros can check the wall through the reach API. Doors have their own canvas control and settings.                                                                                                                      | Canvas click unavailable |                  0 |
+| Measured template | Macros can use the universal distance API with an explicit range.                                                                                                                                                       | Canvas click unavailable | Supplied by caller |
 
-It's always easiest to install modules from the in game add-on browser.
+Foundry and the game system determine which controls and sheets a player can use. A successful reach check forwards the original interaction. Foundry handles door permissions, pause, lock state and configured door sounds.
 
-To install this module manually:
+### Choose the source token
 
-1.  Inside the Foundry "Configuration and Setup" screen, click "Add-on Modules"
-2.  Click "Install Module"
-3.  In the "Manifest URL" field, paste the following url:
-    `https://github.com/p4535992/foundryvtt-arms-reach/releases/latest/download/module.json`
-4.  Click 'Install' and wait for installation to complete
-5.  Don't forget to enable the module in game using the "Manage Module" button
+Select one token. With the owned-token fallback enabled (the default), a player with no selection uses their assigned character’s token on the scene or the first owned token available. Multiple selected player tokens cannot make a single-token reach check. The GM can require ownership of the source token, turn on reselection after interacting, and toggle failed-interaction notifications. A world setting controls the reach checks as a whole.
 
-### libWrapper
+GMs bypass range checks by default. Each supported category has its own GM setting. To test a player’s limit as GM, enable the check for that category and control exactly one token. Deselecting all tokens restores the GM bypass. Foundry’s right-click door lock action remains available to the GM.
 
-This module uses the [libWrapper](https://github.com/ruipin/fvtt-lib-wrapper) library for wrapping core methods. Enable it for the best compatibility with other modules. A basic fallback is included.
+### Set a range on one object
 
-## Module compatibility
+Enable the placeable configuration setting under **Configure Settings → Arms Reach**, then open the object’s configuration. On a sheet with tabs, select **Arms Reach**. On a single-page sheet, look for the **Arms Reach** fieldset in the form body. Enter an **Interaction range** between 0 and 15 in increments of 0.5 and save the sheet. A positive value overrides the type’s default. A value of 0 restores that default. Turning off the sheet control hides the editor and preserves saved overrides.
 
-- [Ambient Door](https://github.com/EndlesNights/ambientdoors) (verified on v10 not v11)
-- [Designer Door](https://github.com/Exitalterego/designerdoors) (verified on v10 not v11)
-- [Smart Door](https://github.com/manuelVo/foundryvtt-smart-doors) (verified on v10 not v11)
-- [Door Color](https://github.com/jessev14/door-colors) (verified on v10 not v11)
-- [Rideable](https://github.com/Saibot393/Rideable) (verified on v11)
-- [Lock and Key](https://github.com/Saibot393/LocknKey) (verified on v11)
+For example, in a scene measured in feet, set one wall configured as a door to **10** and leave the world’s door range at **0.5**. Only that door gets the longer reach. Macros can read its numeric flag with `wall.document.getFlag("arms-reach", "range")`.
 
-## API
+### Distance, elevation and optional integrations
 
-A little api to use in macro cc. for check if the placeable object reachable with variant based on the string id or the string tag from the module `tagger`.
+- Reach uses the separation between object footprints in scene units. Touching edges have zero horizontal separation. Doors and walls use the nearest point of the wall segment, including on diagonal walls. A token’s facing direction does not change its footprint. Appearance scaling, movement costs and system-specific weapon reach are separate from this measurement.
+- When both objects supply elevation, the distance calculation can include vertical separation. The optional elevation check also compares applicable height limits. Levels and Wall Height can supply additional ranges.
+- With **Tagger** active, turn on the filter for the desired type and add the exact tag `armsreach` to the objects you want to check. Doors use the wall filter. Other objects of that type continue to use their normal canvas interaction. Named tag lookups in macros require Tagger.
+- **libWrapper** is recommended when combining modules that wrap the same controls. Arms Reach includes a fallback. Remote queries use Foundry’s native transport.
+- The module registers a per-client debug setting and a GM menu to reset its stored world settings. The reset asks for confirmation. English, German, French, Spanish, Brazilian Portuguese and Polish translations are included.
 
-The api is reachable from the variable `game.modules.get('arms-reach').api` or from the socket libary `socketLib` on the variable `game.modules.get('arms-reach').socket` if present and active.
+Earlier releases were used with Ambient Doors, Designer Door, Smart Doors, Door Color, Rideable and Lock & Key. Compatibility with a particular combination on Foundry 14 depends on the versions installed. A third-party trigger that opens a sheet or updates a document directly can bypass the canvas click. Macros implementing their own interaction can call the API below.
 
-#### isReachable(token: Token, placeableObject: PlaceableObject, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
+## Macro API
 
-Calculate the distance between the source token and the target placeable objet
-**Returns**: <code>boolean</code> - The boolean value for tell if the target is near enough to the source token
-
-| Param           | Type                         | Description                                                                              |
-| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| token           | <code>Token</code>           | The source token                                                                         |
-| placeableObject | <code>placeableObject</code> | The target placeable object                                                              |
-| maxDistance     | <code>number</code>          | OPTIONAL: explicit distance (units or grid) to check                                     |
-| useGrid         | <code>boolean</code>         | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance |
-| userID          | <code>string</code>          | OPTIONAL: user id for the distance checking                                              |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachable(token: Token, placeableObject: PlaceableObject, maxDistance?: number, useGrid?: boolean, userId?: string):boolean`
-
-#### isReachableByTag(token: Token, tag: string, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the first target placeable objet with a specific tag, the method 'isReachableByTag' need the [Tagger Module](https://github.com/Haxxer/FoundryVTT-Tagger) installed and active for work.
-**Returns**: <code>boolean</code> - The boolean value for tell if the first target with the specific tag is near enough to the source token
-
-| Param       | Type                 | Description                                                                                                               |
-| ----------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| token       | <code>Token</code>   | The source token                                                                                                          |
-| tag         | <code>string</code>  | The tag from the [Tagger Module](https://github.com/Haxxer/FoundryVTT-Tagger) to check for start the distance calculation |
-| maxDistance | <code>number</code>  | OPTIONAL: explicit distance (units or grid) to check                                                                      |
-| useGrid     | <code>boolean</code> | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance                                  |
-| userID      | <code>string</code>  | OPTIONAL: user id for the distance checking                                                                               |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableByTag(token: Token, tag: string, maxDistance?: number, useGrid?: boolean, userId?: string): boolean`
-
-#### isReachableById(token: Token, placeableObjectId: string, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the target placeable objet
-**Returns**: <code>boolean</code> - The boolean value for tell if the target is near enough to the source token
-
-| Param             | Type                 | Description                                                                              |
-| ----------------- | -------------------- | ---------------------------------------------------------------------------------------- |
-| token             | <code>Token</code>   | The source token                                                                         |
-| placeableObjectId | <code>string</code>  | The target placeable object id reference                                                 |
-| maxDistance       | <code>number</code>  | OPTIONAL: explicit distance (units or grid) to check                                     |
-| useGrid           | <code>boolean</code> | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance |
-| userID            | <code>string</code>  | OPTIONAL: user id for the distance checking                                              |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableById(token: Token, placeableObjectId: string, maxDistance?: number, useGrid?: boolean, userId?: string): boolean`
-
-#### isReachableByIdOrName(token: Token, placeableObjectIdOrName: string, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the target placeable objet
-**Returns**: <code>boolean</code> - The boolean value for tell if the target is near enough to the source token
-
-| Param                   | Type                         | Description                                                                              |
-| ----------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| token                   | <code>Token</code>           | The source token                                                                         |
-| placeableObjectIdOrName | <code>placeableObject</code> | The target placeable object id or name or label or entry reference                       |
-| maxDistance             | <code>number</code>          | OPTIONAL: explicit distance (units or grid) to check                                     |
-| useGrid                 | <code>boolean</code>         | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance |
-| userID                  | <code>string</code>          | OPTIONAL: user id for the distance checking                                              |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableByIdOrName(token: Token, placeableObjectIdOrName: string, maxDistance?: number, useGrid?: boolean, userId?: string): boolean`
-
-#### isReachableUniversal(placeableObject: PlaceableObject, placeableObject: PlaceableObject, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the target placeable objet
-**Returns**: <code>boolean</code> - The boolean value for tell if the target is near enough to the source token
-
-| Param           | Type                         | Description                                                                              |
-| --------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| token           | <code>Token</code>           | The source token                                                                         |
-| placeableObject | <code>placeableObject</code> | The target placeable object                                                              |
-| maxDistance     | <code>number</code>          | OPTIONAL: explicit distance (units or grid) to check                                     |
-| useGrid         | <code>boolean</code>         | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance |
-| userID          | <code>string</code>          | OPTIONAL: user id for the distance checking                                              |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableUniversal(placeableObject: PlaceableObject, placeableObject: PlaceableObject, maxDistance?: number, useGrid?: boolean, userId?: string):boolean`
-
-#### isReachableByTagUniversal(placeableObject: PlaceableObject, tag: string, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the first target placeable objet with a specific tag, the method 'isReachableByTag' need the [Tagger Module](https://github.com/Haxxer/FoundryVTT-Tagger) installed and active for work.
-**Returns**: <code>boolean</code> - The boolean value for tell if the first target with the specific tag is near enough to the source token
-
-| Param           | Type                         | Description                                                                                                               |
-| --------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| placeableObject | <code>placeableObject</code> | The source placeableobject                                                                                                |
-| tag             | <code>string</code>          | The tag from the [Tagger Module](https://github.com/Haxxer/FoundryVTT-Tagger) to check for start the distance calculation |
-| maxDistance     | <code>number</code>          | OPTIONAL: explicit distance (units or grid) to check                                                                      |
-| useGrid         | <code>boolean</code>         | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance                                  |
-| userID          | <code>string</code>          | OPTIONAL: user id for the distance checking                                                                               |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableByTagUniversal(placeableObject: PlaceableObject, tag: string, maxDistance?: number, useGrid?: boolean, userId?: string): boolean`
-
-#### isReachableByIdUniversal(placeableObject: PlaceableObject, placeableObjectId: string, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the target placeable objet
-**Returns**: <code>boolean</code> - The boolean value for tell if the target is near enough to the source token
-
-| Param             | Type                         | Description                                                                              |
-| ----------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| placeableObject   | <code>placeableObject</code> | The source placeableobject                                                               |
-| placeableObjectId | <code>string</code>          | The target placeable object id reference                                                 |
-| maxDistance       | <code>number</code>          | OPTIONAL: explicit distance (units or grid) to check                                     |
-| useGrid           | <code>boolean</code>         | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance |
-| userID            | <code>string</code>          | OPTIONAL: user id for the distance checking                                              |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableByIdUniversal(placeableObject: PlaceableObject, placeableObjectId: string, maxDistance?: number, useGrid?: boolean, userId?: string): boolean`
-
-#### isReachableByIdOrNameUniversal(placeableObject: PlaceableObject, placeableObjectIdOrName: string, maxDistance?: number, useGrid?: boolean, userId?: string):boolean ⇒ <code>boolean</code>
-
-Calculate the distance between the source token and the target placeable objet
-**Returns**: <code>boolean</code> - The boolean value for tell if the target is near enough to the source token
-
-| Param                   | Type                         | Description                                                                              |
-| ----------------------- | ---------------------------- | ---------------------------------------------------------------------------------------- |
-| placeableObject         | <code>placeableObject</code> | The source placeableobject                                                               |
-| placeableObjectIdOrName | <code>placeableObject</code> | The target placeable object id or name or label or entry reference                       |
-| maxDistance             | <code>number</code>          | OPTIONAL: explicit distance (units or grid) to check                                     |
-| useGrid                 | <code>boolean</code>         | OPTIONAL: if true it will explicit calculate the grid distance instead the unit distance |
-| userID                  | <code>string</code>          | OPTIONAL: user id for the distance checking                                              |
-
-**Example**:
-`game.modules.get('arms-reach').api.isReachableByIdOrNameUniversal(placeableObject: PlaceableObject, placeableObjectIdOrName: string, maxDistance?: number, useGrid?: boolean, userId?: string): boolean`
-
-### Remote reach checks
-
-Arms Reach uses native Foundry 14 user queries. On a client with the Query User permission, wait for the module to be ready and send IDs from the scene displayed on both clients.
+After Foundry is ready, use `game.modules.get("arms-reach").api`. For example, this checks a selected token against a door without opening it.
 
 ```js
 const api = game.modules.get("arms-reach").api;
 await api.whenReady;
-const reachable = await api.socket.executeAsGM("isReachableById", {
-    tokenId: token.id,
-    target: door.wall.id,
+const token = canvas.tokens.controlled[0];
+const door = canvas.controls.doors.children.find((control) => control.visible);
+if (token && door) console.log(api.isReachable(token, door, 10));
+```
+
+| Local methods                                                                                                     | Source and target                                                                                                                                                     |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `isReachable`, `isReachableById`, `isReachableByIdOrName`, `isReachableByTag`                                     | Source token and a supported placeable or document, target object ID, name, or Tagger tag. These checks use the target type’s rules, GM settings and range overrides. |
+| `isReachableUniversal`, `isReachableByIdUniversal`, `isReachableByIdOrNameUniversal`, `isReachableByTagUniversal` | Source placeable and target object, object ID, name or tag. Supply the desired maximum distance. These compare geometry without a type-specific range or GM bypass.   |
+
+The argument order is `(source, target, maxDistance = 0, useGrid = false, userId)`. Type-specific checks fall back to their setting when the supplied range is zero. Universal checks with zero range require touching or overlapping footprints. With `useGrid`, the maximum counts grid intervals from the source, starting at one for touching objects. Name lookup is case-insensitive, prioritizes IDs and uses the first match. A tag lookup uses the first matched document. Use IDs when several objects share a label or tag.
+
+### Remote queries and diagnostics
+
+The native operations are `isReachable`, `isReachableById`, `isReachableByIdOrName`, `isReachableByTag`, `getStatus` and the GM-authorized `callHook`. For a reach query the requester and recipient must be viewing the same scene. The recipient evaluates the requesting user’s role. Foundry’s **Query User** permission applies when contacting another client.
+
+```js
+const api = game.modules.get("arms-reach").api;
+await api.whenReady;
+const result = await api.socket.executeAsGM("isReachableById", {
     sceneId: canvas.scene.id,
+    tokenId: canvas.tokens.controlled[0].id,
+    target: canvas.scene.walls.find((wall) => wall.door > 0).id,
     maxDistance: 10,
 });
 ```
 
-The four query names are `isReachable`, `isReachableById`, `isReachableByIdOrName`, and `isReachableByTag`. For the first two, pass a target document ID. For the other two, pass the ID or name, or the tag, respectively. The compatibility adapter at `api.socket.compat` accepts positional JSON arguments. Existing `.socket.executeAsGM(name, token, target, ...)` reach macros are also supported. Local `api.isReachable(...)` methods continue to accept Foundry objects.
-
-## Features
-
-The interaction distance is measure by the distance between a token and a placeable object like door, journal, stairways, ecc.
-
-To interact with a door, journal, ecc., the player need to have a token selected (or own a token) for make the calculation distance working well
-
-### Door Feature
-
-- Enable the GM to select the maximum distance that players can interact with a door (needs a token selected) (DM bypass this limitation)
-
-- Pressing 'e' opens/closes a door nearest of current selected token
-
-**NOTE: If no token is selected and you are a GM this feature is not activated**
-
-### [Stairways](https://gitlab.com/SWW13/foundryvtt-stairways) Feature
-
-- If the module 'stairways' is present and active and the module settings is true there is a distance check interaction when you click on the stairways icon.
-
-### Note/Journal Feature
-
-- Add distance calculation for note and journal on the canvas
-- Automatically flag journal notes to show on the map without having to have your players turn it on themselves.
-
-### Token Feature
-
-- Add distance calculation for owned source token and generic target token on the canvas for open the sheet and emulate a loot chest
-- GM can use this feature but beware there is probably some glitch in some use case because they owned every token
-- [OPTIONAL] You can set the name of your _explicit source token_ (not the character name) on the specific module setting
-- If no _explicit source token_ is setted on the module setting the module take the first selected token of the player, if no selected token ias present it will try to get the first owwned token of the player
-- It's advisable for this feature to use the [Tagger Module](https://github.com/Haxxer/FoundryVTT-Tagger) instead the name and sheet checker is more dinamic.
-
-### Light Feature (Beta need feedback)
-
-- This feature make sense only with one of this module active [Lightswitch by theripper93](https://www.reddit.com/r/FoundryVTT/comments/pmu4z0/lightswitch_a_user_frendly_way_to_present/) (from [theripper93](https://www.patreon.com/theripper93) only patreon page) or [LightSwitch](https://github.com/zarmstrong/fvtt-lightswitch)
-- Add distance calculation for light on the canvas
-
-### Drawing Feature (Beta it should be working but only on the API level)
-
-- Add distance calculation for drawings on the canvas
-
-### Tile Feature (Beta it should be working but only on the API level)
-
-- Add distance calculation for tiles on the canvas
-
-### Sounds Feature (Beta it should be working but only on the API level)
-
-- Add distance calculation for sounds on the canvas
-
-### Templates Feature (Beta it should be working but only on the API level)
-
-- Add distance calculation for templates on the canvas
-
-### Wall Feature (Beta it should be working but only on the API level)
-
-- Add distance calculation for walls on the canvas (door are a special case with specific rule)
-
-### Tagger Feature
-
-- Add integration with [Tagger Module](https://github.com/Haxxer/FoundryVTT-Tagger), you decide specifically for which placeable objects on the canvas the distance calculation should be triggered
-- **IMPORTANT:** the tagger you must used for any placeable object is the string 'armsreach'
-- From 2.2.11 this feature is been splitted for each category of placeable object (Wall, Token, Note, ecc.) for a better customization
-
-### Customize the distance interaction in every placeable object Wall, Light, Stairway, ecc.
-
-![](/wiki/images/flag_door.png)
-
-![](/wiki/images/flag_stairway.png)
+Use `executeAsUser`, `executeAsGM`, `executeForUsers`, `executeForOthers` or `executeForEveryone` to select recipients. Existing macros using positional arguments can use the compatibility adapter at `api.socket.compat`. Use `api.ready`, `api.status`, `api.error` or `api.getStatus()` to inspect initialization. `await api.openSettings()` (also `api.open()`) opens the module’s client diagnostics.
 
 ## Development
 

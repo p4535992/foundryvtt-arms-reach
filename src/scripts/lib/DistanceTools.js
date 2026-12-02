@@ -1,3 +1,42 @@
+// All points passed to these helpers use scene distance units.
+function pointToSegment([x, y], [ax, ay, bx, by]) {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared ? Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / lengthSquared)) : 0;
+  return Math.hypot(x - ax - t * dx, y - ay - t * dy);
+}
+
+function segmentDistance(a, b) {
+  function side([x, y, endX, endY], px, py) {
+    return (endX - x) * (py - y) - (endY - y) * (px - x);
+  }
+  if (side(a, b[0], b[1]) * side(a, b[2], b[3]) < 0 && side(b, a[0], a[1]) * side(b, a[2], a[3]) < 0) return 0;
+  return Math.min(
+    pointToSegment(a, b),
+    pointToSegment(a.slice(2), b),
+    pointToSegment(b, a),
+    pointToSegment(b.slice(2), a),
+  );
+}
+
+function wallDistance(segment, target) {
+  if (target.segment) return segmentDistance(segment, target.segment);
+  const left = target.x - target.width / 2;
+  const right = target.x + target.width / 2;
+  const top = target.y - target.height / 2;
+  const bottom = target.y + target.height / 2;
+  const [x, y] = segment;
+  if (x >= left && x <= right && y >= top && y <= bottom) return 0;
+  const edges = [
+    [left, top, right, top],
+    [right, top, right, bottom],
+    [right, bottom, left, bottom],
+    [left, bottom, left, top],
+  ];
+  return Math.min(...edges.map((edge) => segmentDistance(segment, edge)));
+}
+
 export default class DistanceTools {
   //a quick way to map dimensions to their specific [D]imensions [S]ize [K]eys
   static DSK = {
@@ -28,7 +67,7 @@ export default class DistanceTools {
       //data.height = Math.abs(ObjectDoc.c[3] - ObjectDoc.c[1]);
     } else {
       for (let key of ["x", "y", "width", "height" /*, "rotation"*/]) {
-        data[key] = ObjectDoc[key] ?? 0;
+        data[key] = ObjectDoc[key] ?? ObjectDoc.shape?.[key] ?? 0;
       }
 
       if (ObjectDoc.iconSize) {
@@ -40,6 +79,7 @@ export default class DistanceTools {
     let Scene = ObjectDoc.parent;
 
     let xyScale = 1 / (Scene?.dimensions?.distancePixels || 1);
+    if (ObjectDoc.c?.length === 4) data.segment = Array.from(ObjectDoc.c, (value) => value * xyScale);
     let sizeScale = (ObjectDoc.documentName === "Token" ? Scene?.dimensions?.distance : xyScale) ?? 1; //tokens need a different size scale factor
     let adjustxyz = !["Wall", "Note", "Stairway"].includes(ObjectDoc.documentName); //some document already use the middle point for xyz
     // TODO check for tile and drawing ??
@@ -175,8 +215,10 @@ export default class DistanceTools {
    */
   static distance(position1, position2, settings = { closestPoint: false }) {
     let distance = [];
+    const wall = settings.closestPoint && (position1.segment || position2.segment);
+    if (wall) distance.push(wallDistance(wall, position1.segment ? position2 : position1));
 
-    for (let key of ["x", "y", "z"]) {
+    for (let key of wall ? ["z"] : ["x", "y", "z"]) {
       distance.push(position1[key] - position2[key]);
 
       if (settings.closestPoint) {
@@ -249,7 +291,10 @@ export default class DistanceTools {
   static canInteract(object1, object2, distance, settings = { closestPoint: false, includez: true, useGrid: false }) {
     let calculatedDistance = DistanceTools.distancebetween(object1, object2, settings);
     if (settings.useGrid) {
-      calculatedDistance = Math.floor(calculatedDistance / canvas.grid?.size) + 1;
+      const scene = DistanceTools.documentof(object1)?.parent ?? canvas.scene;
+      const units = scene?.grid?.distance ?? scene?.dimensions?.distance;
+      if (!(units > 0)) return false;
+      calculatedDistance = Math.floor(calculatedDistance / units) + 1;
     }
     return calculatedDistance <= distance;
   }

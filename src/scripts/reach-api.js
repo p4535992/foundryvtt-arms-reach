@@ -13,6 +13,17 @@ import CONSTANTS from "./constants.js";
 import Logger from "./lib/Logger.js";
 import DistanceTools from "./lib/DistanceTools.js";
 
+const reachByType = {
+  Token: ["tokens", TokensReach],
+  AmbientLight: ["lighting", LightsReach],
+  AmbientSound: ["sounds", SoundsReach],
+  Tile: ["tiles", TilesReach],
+  Drawing: ["drawings", DrawingsReach],
+  Wall: ["walls", WallsReach],
+  Note: ["notes", NotesReach],
+  Stairway: ["stairways", StairwaysReach],
+};
+
 const API = {
   async isReachableArr(...inAttributes) {
     if (!Array.isArray(inAttributes)) {
@@ -59,7 +70,7 @@ const API = {
       return false;
     } else {
       const placeableObjects = globalThis.Tagger?.getByTag(tag, { caseInsensitive: true }) || undefined;
-      if (!placeableObjects) {
+      if (!placeableObjects?.length) {
         return false;
       }
       return this.isReachable(token, placeableObjects[0], maxDistance, useGrid, userId);
@@ -95,68 +106,17 @@ const API = {
   },
 
   isReachable(token, placeableObject, maxDistance = 0, useGrid = false, userId = undefined) {
-    // const userId = game.users?.find((u:User) => return u.id = gameUserId)[0];
-    let relevantDocument = placeableObject?.document ? placeableObject?.document : placeableObject;
-    // if (placeableObject instanceof PlaceableObject) {
-    // 	relevantDocument = placeableObject?.document;
-    // } else {
-    // 	relevantDocument = placeableObject;
-    // }
-    let isInReach = false;
-    if (relevantDocument?.documentName === "Token") {
-      const tokenTarget = canvas.tokens?.placeables?.find((token) => {
-        return token.id === placeableObject.id;
-      });
-      isInReach = TokensReach.globalInteractionDistance(token, tokenTarget, maxDistance, useGrid, userId);
-    } else if (relevantDocument?.documentName === "AmbientLight") {
-      const ambientLightTarget = canvas.lighting?.placeables?.find((ambientLight) => {
-        return ambientLight.id === placeableObject.id;
-      });
-      isInReach = LightsReach.globalInteractionDistance(token, ambientLightTarget, maxDistance, useGrid, userId);
-    } else if (relevantDocument?.documentName === "AmbientSound") {
-      const ambientSoundTarget = canvas.sounds?.placeables?.find((ambientSound) => {
-        return ambientSound.id === placeableObject.id;
-      });
-      isInReach = SoundsReach.globalInteractionDistance(token, ambientSoundTarget, maxDistance, useGrid, userId);
-      // } else if(relevantDocument?.documentName === "MeasuredTemplate"){
-      //   const measuredTarget = <MeasuredTemplate>canvas.templates?.placeables?.find((x:MeasuredTemplate) => {return x.id === placeableObject.id;});
-      //   isInReach = MeasuredsReach.globalInteractionDistance(token,ambientSoundTarget);
-    } else if (relevantDocument?.documentName === "Tile") {
-      const tileTarget = canvas.tiles?.placeables?.find((tile) => {
-        return tile.id === placeableObject.id;
-      });
-      isInReach = TilesReach.globalInteractionDistance(token, tileTarget, maxDistance, useGrid, userId);
-    } else if (relevantDocument?.documentName === "Wall") {
-      const doorControlTarget = canvas.controls?.doors?.children.find((pixiDisplayObject) => {
-        return pixiDisplayObject.wall.id === placeableObject.id;
-      });
-      if (doorControlTarget) {
-        isInReach = DoorsReach.globalInteractionDistance(token, doorControlTarget, false, maxDistance, useGrid, userId);
-      } else {
-        const wallTarget = canvas.walls?.placeables?.find((wall) => {
-          return wall.id === placeableObject.id;
-        });
-        isInReach = WallsReach.globalInteractionDistance(token, wallTarget, maxDistance, useGrid, userId);
-      }
-    } else if (relevantDocument?.documentName === "Drawing") {
-      const drawingTarget = canvas.drawings?.placeables?.find((drawing) => {
-        return drawing.id === placeableObject.id;
-      });
-      isInReach = DrawingsReach.globalInteractionDistance(token, drawingTarget, maxDistance, useGrid, userId);
-    } else if (relevantDocument?.documentName === "Note") {
-      const noteTarget = canvas.notes?.placeables?.find((note) => {
-        return note.id === placeableObject.id;
-      });
-      isInReach = NotesReach.globalInteractionDistance(token, noteTarget, maxDistance, useGrid, userId);
-    } else if (relevantDocument?.name === "Stairway" || relevantDocument?.documentName === "Stairway") {
-      const stairwayTarget = canvas.stairways?.placeables?.find((stairwayPlaceableObject) => {
-        return stairwayPlaceableObject.id === placeableObject.id;
-      });
-      isInReach = StairwaysReach.globalInteractionDistance(token, stairwayTarget, maxDistance, useGrid, userId);
-    } else {
-      Logger.warn(` The document '${relevantDocument?.name}' is not supported from the API 'isReachable'`, true);
+    const doc = DistanceTools.documentof(placeableObject);
+    if (!doc || (doc.parent?.id && doc.parent.id !== canvas.scene?.id)) return false;
+    if (doc.documentName === "Wall") {
+      const door = canvas.controls?.doors?.children?.find((control) => control.wall?.id === doc.id);
+      if (door) return DoorsReach.globalInteractionDistance(token, door, false, maxDistance, useGrid, userId);
     }
-    return isInReach;
+    const entry = reachByType[doc.documentName];
+    if (!entry) return false;
+    const [layer, reach] = entry;
+    const target = canvas[layer]?.placeables?.find((object) => object.id === doc.id);
+    return Boolean(target && reach.globalInteractionDistance(token, target, maxDistance, useGrid, userId));
   },
 
   isReachableByTagUniversal(placeableObjectSource, tag, maxDistance = 0, useGrid = false, userId = undefined) {
@@ -168,7 +128,7 @@ const API = {
       return false;
     } else {
       const placeableObjects = globalThis.Tagger?.getByTag(tag, { caseInsensitive: true }) || undefined;
-      if (!placeableObjects) {
+      if (!placeableObjects?.length) {
         return false;
       }
       return this.isReachableUniversal(placeableObjectSource, placeableObjects[0], maxDistance, useGrid, userId);
@@ -222,7 +182,8 @@ const API = {
     useGrid = false,
     _userId = undefined,
   ) {
-    // const userId = game.users?.find((u:User) => return u.id = gameUserId)[0];
+    if (!DistanceTools.documentof(placeableObjectSource) || !DistanceTools.documentof(placeableObjectTarget))
+      return false;
     if (game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault")) {
       const res = checkElevation(placeableObjectSource, placeableObjectTarget);
       if (!res) {
@@ -262,47 +223,14 @@ const API = {
   },
 
   _retrieveFromIdOrName(placeables, IdOrName) {
-    let target;
-    if (!placeables || placeables.length === 0) {
-      return target;
+    if (typeof IdOrName !== "string" || !IdOrName) return undefined;
+    const expected = IdOrName.toLowerCase();
+    for (const key of ["id", "name", "label", "text", "entryId"]) {
+      const match = placeables?.find(
+        (object) => typeof object?.[key] === "string" && object[key].toLowerCase() === expected,
+      );
+      if (match) return match;
     }
-    if (!IdOrName) {
-      return target;
-    }
-    target = placeables?.find((x) => {
-      return x && x.id?.toLowerCase() === IdOrName.toLowerCase();
-    });
-    if (!target) {
-      target = placeables?.find((x) => {
-        return x && x.name?.toLowerCase() === IdOrName.toLowerCase();
-      });
-    }
-    if (!target) {
-      target = placeables?.find((x) => {
-        return x && x.label?.toLowerCase() === IdOrName.toLowerCase();
-      });
-    }
-    if (!target) {
-      target = placeables?.find((x) => {
-        return x && x.name?.toLowerCase() === IdOrName.toLowerCase();
-      });
-    }
-    if (!target) {
-      target = placeables?.find((x) => {
-        return x && x.text?.toLowerCase() === IdOrName.toLowerCase();
-      });
-    }
-    if (!target) {
-      target = placeables?.find((x) => {
-        return x && x.label?.toLowerCase() === IdOrName.toLowerCase();
-      });
-    }
-    if (!target) {
-      target = placeables?.find((x) => {
-        return x && x.entryId?.toLowerCase() === IdOrName.toLowerCase();
-      });
-    }
-    return target;
   },
 };
 

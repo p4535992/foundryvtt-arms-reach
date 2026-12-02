@@ -1,5 +1,9 @@
 {
   "__MODULE_ID__": {
+    "placeableRange": {
+      "label": "Zasięg interakcji",
+      "hint": "W jednostkach sceny. Wartość 0 oznacza zasięg ustawiony dla tego typu obiektu."
+    },
     "doorIsInReachButIsLockedFor": "Drzwi są w zasięgu, ale są zablokowane dla ${tokenName}",
     "doorIsInReachButIsLocked": "Drzwi są w zasięgu, ale są zablokowane.",
     "doorNotFoundInReach": "Żadne drzwi nie zostały znalezione w zasięgu lub są zablokowane.",

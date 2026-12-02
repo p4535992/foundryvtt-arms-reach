@@ -41,13 +41,10 @@ export function getElevationPlaceableObject(placeableObject) {
 }
 
 export function checkElevation(documentOrPlaceableSource, documentOrPlaceableTarget) {
-  let docSource = documentOrPlaceableSource?.document ?? documentOrPlaceableSource;
-  let docTarget = documentOrPlaceableTarget?.document ?? documentOrPlaceableTarget;
-  // TODO we really need this ?
-  if (!docSource.object || !docTarget.object) {
-    return false;
-  }
-  // TODO why i was using object before instead document ??
+  const docSource = documentOrPlaceableSource?.document ?? documentOrPlaceableSource;
+  const docTarget =
+    documentOrPlaceableTarget?.wall?.document ?? documentOrPlaceableTarget?.document ?? documentOrPlaceableTarget;
+  if (!docSource || !docTarget) return false;
   const elevationSource = getElevationPlaceableObject(docSource);
   const elevationTarget = getElevationPlaceableObject(docTarget);
   // Levels module support

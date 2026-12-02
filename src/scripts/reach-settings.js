@@ -469,9 +469,15 @@ export const registerKeyBindings = function () {
     // Ctrl + E
     // editable: [{ key: "KeyE", modifiers: [KeyboardManager.MODIFIER_KEYS.CONTROL] }],
     onDown: () => {
-      DoorsReach.interactWithNearestDoor();
+      if (
+        !game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach") ||
+        !game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")
+      )
+        return false;
+      void DoorsReach.interactWithNearestDoor();
+      return true;
     },
-    restricted: true,
+    restricted: false,
     precedence: CONST.KEYBINDING_PRECEDENCE.NORMAL,
   });
 };
