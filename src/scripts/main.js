@@ -1,3 +1,10 @@
+/**
+ * Connect range checks to Foundry canvas interactions.
+ * @module
+ */
+
+/** @import { ClickHandler, ReachEvent, WrappedClick } from "./types.js" */
+
 import { getTokenByTokenID } from "./lib/lib.js";
 import { StairwaysReach } from "./StairwaysReach.js";
 // import { ResetDoorsAndFog } from "./resetdoorsandfog.js";
@@ -30,6 +37,13 @@ import { logger } from "./logger.js";
 
 let taggerModuleActive;
 
+/**
+ * Register a wrapper on the first available Foundry class and method.
+ * @param {string[]} classes
+ * @param {string[]} methods
+ * @param {ClickHandler} handler
+ * @returns {void}
+ */
 function wrapInteraction(classes, methods, handler) {
   for (const classPath of classes) {
     const target = classPath.split(".").reduce((object, key) => object?.[key], globalThis);
@@ -42,8 +56,17 @@ function wrapInteraction(classes, methods, handler) {
   logger.warn(`Could not register the reach check for ${classes[0]} (${methods.join(", ")}).`);
 }
 
+/**
+ * Install canvas handlers for enabled interaction types during setup.
+ * @returns {void}
+ */
 export const registerReachWrappers = () => {
   taggerModuleActive = game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active;
+  /**
+   * Read a world integration switch.
+   * @param {string} key
+   * @returns {boolean}
+   */
   const enabled = (key) => game.settings.get(CONSTANTS.MODULE_ID, key);
   if (!enabled("enableArmsReach")) return;
 
@@ -95,6 +118,10 @@ export const registerReachWrappers = () => {
   }
 };
 
+/**
+ * Initialize enabled canvas integrations during setup.
+ * @returns {Promise<void>}
+ */
 export const setupReach = async () => {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach")) {
     if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
@@ -105,6 +132,10 @@ export const setupReach = async () => {
   }
 };
 
+/**
+ * Attach world-ready listeners for the enabled integrations.
+ * @returns {Promise<void>}
+ */
 export const readyReach = async () => {
   // setup all the hooks
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach")) {
@@ -162,20 +193,38 @@ export const readyReach = async () => {
 };
 
 // Foundry checks for a synchronous false result before it starts a drag.
+/**
+ * Stop pointer propagation before Foundry starts a drag.
+ * @param {ReachEvent} event
+ * @returns {false}
+ */
 function refuseClick(event) {
   event?.stopPropagation?.();
   return false;
 }
 
+/** Source captured on the first token click. @type {import("./types.js").ReachToken | null | undefined} */
 export let currentTokenForToken;
 let clickedToken;
 
+/**
+ * Remember the source token before the target receives the first click.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const TokenPrototypeOnClickLeftHandler = function (wrapped, ...args) {
   clickedToken = this;
   currentTokenForToken = getFirstPlayerTokenSelected() ?? getFirstPlayerTokenNo(this);
   return wrapped(...args);
 };
 
+/**
+ * Check the original source before opening the target token sheet.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const TokenPrototypeOnClickLeft2Handler = function (wrapped, ...args) {
   const prior = clickedToken === this ? currentTokenForToken : undefined;
   currentTokenForToken = clickedToken = undefined;
@@ -191,6 +240,12 @@ export const TokenPrototypeOnClickLeft2Handler = function (wrapped, ...args) {
 
 let currentTokenForNote = undefined;
 
+/**
+ * Remember the selected token for the subsequent journal interaction.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const NotePrototypeOnClickLeft1Handler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
     let tokenSelected;
@@ -204,6 +259,12 @@ export const NotePrototypeOnClickLeft1Handler = function (wrapped, ...args) {
   return wrapped(...args);
 };
 
+/**
+ * Check reach before forwarding the journal double-click.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const NotePrototypeOnClickLeft2Handler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
     const note = this;
@@ -248,6 +309,12 @@ export const NotePrototypeOnClickLeft2Handler = function (wrapped, ...args) {
   return wrapped(...args);
 };
 
+/**
+ * Check reach before forwarding the door control interaction.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const DoorControlPrototypeOnMouseDownHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")) {
     const doorControl = this;
@@ -284,6 +351,12 @@ export const DoorControlPrototypeOnMouseDownHandler = function (wrapped, ...args
   return wrapped(...args);
 };
 
+/**
+ * Check reach before forwarding the door control interaction.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const DoorControlPrototypeOnRightDownHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")) {
     const doorControl = this; //evt.currentTarget;
@@ -326,6 +399,12 @@ export const DoorControlPrototypeOnRightDownHandler = function (wrapped, ...args
   return wrapped(...args);
 };
 
+/**
+ * Attach reach checks to the light switches drawn by the integration.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const AmbientLightDrawLightSwitches = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableLightsIntegration")) {
     wrapped(...args);
@@ -369,6 +448,12 @@ export const AmbientLightDrawLightSwitches = function (wrapped, ...args) {
   }
 };
 
+/**
+ * Check reach before forwarding the light toggle.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const AmbientLightPrototypeOnClickRightHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableLightsIntegration")) {
     const light = this;
@@ -404,6 +489,12 @@ export const AmbientLightPrototypeOnClickRightHandler = function (wrapped, ...ar
   return wrapped(...args);
 };
 
+/**
+ * Check reach before forwarding the sound toggle.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const AmbientSoundPrototypeOnClickRightHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableSoundsIntegration")) {
     const sound = this;
@@ -439,6 +530,12 @@ export const AmbientSoundPrototypeOnClickRightHandler = function (wrapped, ...ar
   return wrapped(...args);
 };
 
+/**
+ * Check reach before forwarding the drawing selection.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const DrawingPrototypeOnClickLeftHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDrawingsIntegration")) {
     const drawing = this;
@@ -476,6 +573,12 @@ export const DrawingPrototypeOnClickLeftHandler = function (wrapped, ...args) {
   return wrapped(...args);
 };
 
+/**
+ * Check reach before forwarding the tile selection.
+ * @param {WrappedClick} wrapped
+ * @param {ReachEvent[]} args
+ * @returns {unknown}
+ */
 export const TilePrototypeOnClickLeftHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableTilesIntegration")) {
     const tile = this;

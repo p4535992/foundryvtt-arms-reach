@@ -1,8 +1,18 @@
+/**
+ * Validate module identity, paths and localization sources.
+ * @module
+ */
+
 import fs from "node:fs/promises";
 import path from "node:path";
 import { PROJECT_ROOT, isMain, reportError } from "./config.js";
 import { renderLanguageSource, validateProjectIdentity } from "./identity.js";
 
+/**
+ * Collect source files recursively for validation.
+ * @param {string} directory
+ * @returns {Promise<string[]>}
+ */
 async function collectFiles(directory) {
   const files = [];
   for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
@@ -14,10 +24,21 @@ async function collectFiles(directory) {
   return files;
 }
 
+/**
+ * Raise a validation error when a source invariant fails.
+ * @param {unknown} condition
+ * @param {string} message
+ * @returns {void}
+ */
 function requireCondition(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+/**
+ * Validate that a manifest path stays inside the module.
+ * @param {unknown} value
+ * @returns {boolean}
+ */
 function isRelativePath(value) {
   return (
     typeof value === "string" &&
@@ -29,6 +50,13 @@ function isRelativePath(value) {
   );
 }
 
+/**
+ * Validate one subtree of a language resource.
+ * @param {unknown} value
+ * @param {string} file
+ * @param {string} [prefix]
+ * @returns {void}
+ */
 function validateTranslations(value, file, prefix = "") {
   requireCondition(value && typeof value === "object" && !Array.isArray(value), `${file}: expected an object`);
   for (const [key, child] of Object.entries(value)) {
@@ -43,6 +71,11 @@ function validateTranslations(value, file, prefix = "") {
   }
 }
 
+/**
+ * Validate manifest, translations and authored identity together.
+ * @param {{projectRoot?: string}} [options]
+ * @returns {Promise<{moduleId: string, jsonFileCount: number}>}
+ */
 export async function checkSource({ projectRoot = PROJECT_ROOT } = {}) {
   const { manifest, packageJson: pkg } = await validateProjectIdentity({ projectRoot });
   const sourceRoot = path.join(projectRoot, "src");
@@ -101,17 +134,28 @@ export async function checkSource({ projectRoot = PROJECT_ROOT } = {}) {
       `Runtime source must be JavaScript: ${path.relative(projectRoot, file)}`,
     );
   }
-  for (const dependency of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
+  const documentationTools = ["typescript", "typedoc", "@types/node"];
+  for (const name of Object.keys({ ...pkg.dependencies, ...pkg.devDependencies })) {
+    if (documentationTools.includes(name)) {
+      requireCondition(
+        !Object.hasOwn(pkg.dependencies ?? {}, name),
+        `Documentation tools belong in devDependencies: ${name}`,
+      );
+      continue;
+    }
     requireCondition(
       !/^(?:typescript|tsx|typescript-eslint|@typescript-eslint\/|@types\/|@[^/]+\/foundry-types$|@league-of-foundry-developers\/foundry-vtt-types|vite-plugin-checker)/.test(
-        dependency,
+        name,
       ),
-      `Remove the TypeScript-only direct dependency: ${dependency}`,
+      `Remove the TypeScript-only direct dependency: ${name}`,
     );
   }
   return { moduleId: manifest.id, jsonFileCount: jsonFiles.length };
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const result = await checkSource();
   console.log(`Validated ${result.jsonFileCount} JSON files and the JavaScript module source contract.`);

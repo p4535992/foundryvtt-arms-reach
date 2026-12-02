@@ -1,3 +1,10 @@
+/**
+ * Extend placeable sheets with a localized interaction range.
+ * @module
+ */
+
+/** @import { SheetView } from "../types.js" */
+
 import { MODULE_ID, MODULE_TITLE } from "../constants.js";
 
 const sheetClasses = new Set([
@@ -14,6 +21,11 @@ const sheetClasses = new Set([
 ]);
 const rangeField = `flags.${MODULE_ID}.range`;
 
+/**
+ * Identify placeable configuration forms by their application inheritance chain.
+ * @param {SheetView} app
+ * @returns {boolean}
+ */
 function supportsSheet(app) {
   for (let type = app.constructor; type; type = Object.getPrototypeOf(type)) {
     if (sheetClasses.has(type.name)) return true;
@@ -21,7 +33,16 @@ function supportsSheet(app) {
   return false;
 }
 
+/**
+ * Add an editable per-object range to supported Foundry forms.
+ */
 export class ArmsReachFormConfig {
+  /**
+   * Attach the range field to a tab or single-page form body.
+   * @param {SheetView} app
+   * @param {HTMLElement | ArrayLike<HTMLElement>} html
+   * @returns {void}
+   */
   static _handleRenderFormApplication(app, html) {
     if (!supportsSheet(app) || !game.settings.get(MODULE_ID, "enableAdditionalReachSettingOnPlaceableConfigSheet"))
       return;

@@ -1,6 +1,7 @@
 # Dependencies and generated output. Keep package-lock.json tracked.
 node_modules/
 dist/
+.generated/
 artifacts/
 .release-stage/
 .vite-cache/

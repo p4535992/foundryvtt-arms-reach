@@ -1,9 +1,22 @@
+/**
+ * Launch a locally configured Foundry instance.
+ * @module
+ */
+
+/** @import { FoundryConfig } from "./types.js" */
+
 import fs from "node:fs";
 import path from "node:path";
 import { spawn } from "node:child_process";
 import { parseArgs } from "node:util";
 import { getFoundryDataDirectory, isMain, readFoundryConfig, reportError } from "./config.js";
 
+/**
+ * Resolve the executable and arguments for a configured Foundry version.
+ * @param {FoundryConfig} config
+ * @param {string} [version]
+ * @returns {{executable: string, args: string[], version: string}}
+ */
 export function createFoundryLaunch(config, version = config.defaultVersion ?? "14") {
   const profile = config.versions?.[version];
   if (!profile || typeof profile !== "object")
@@ -36,6 +49,12 @@ export function createFoundryLaunch(config, version = config.defaultVersion ?? "
   return { executable, args, version };
 }
 
+/**
+ * Start the configured server and resolve with its exit code.
+ * @param {FoundryConfig} config
+ * @param {string} [version]
+ * @returns {Promise<number>}
+ */
 export function startFoundry(config, version) {
   const launch = createFoundryLaunch(config, version);
   console.log(`Starting configured Foundry ${launch.version}.`);
@@ -60,6 +79,9 @@ export function startFoundry(config, version) {
   });
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({ options: { version: { type: "string" } } });
   process.exitCode = await startFoundry(readFoundryConfig(), values.version);

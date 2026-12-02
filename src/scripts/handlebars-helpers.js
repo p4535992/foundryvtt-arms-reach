@@ -1,9 +1,21 @@
+/**
+ * Register namespaced template helpers.
+ * @module
+ */
+
 import { MODULE_ID } from "./constants.js";
 
-/** Add module-specific view helpers to this registry. Foundry calls init before rendering application parts. */
+/**
+ * Own the module-scoped Handlebars helpers.
+ */
 export class HandlebarsHelpers {
+  /** Template helper implementations indexed by their unqualified names. @type {Record<string, (...args: unknown[]) => unknown>} */
   static helpers = {};
 
+  /**
+   * Register template helpers using namespaced keys.
+   * @returns {void}
+   */
   static register() {
     const helpers = Object.entries(this.helpers);
     if (!helpers.length) return;

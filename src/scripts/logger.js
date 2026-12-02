@@ -1,26 +1,64 @@
+/**
+ * Control diagnostic output and report lifecycle failures.
+ * @module
+ */
+
 import { MODULE_ID, translationKey } from "./constants.js";
 
 let debugEnabled = false;
 
+/**
+ * Enable or disable debug output for this client.
+ * @param {{debug?: boolean}} [options]
+ * @returns {void}
+ */
 export function configureLogging({ debug = false } = {}) {
   debugEnabled = Boolean(debug);
 }
 
+/** Namespaced console methods for the client and module lifecycle. */
 export const logger = Object.freeze({
+  /**
+   * Write to the module's namespaced log channel.
+   * @param {unknown[]} values
+   * @returns {void}
+   */
   debug(...values) {
     if (debugEnabled) console.debug(`${MODULE_ID} |`, ...values);
   },
+  /**
+   * Write to the module's namespaced log channel.
+   * @param {unknown[]} values
+   * @returns {void}
+   */
   info(...values) {
     console.info(`${MODULE_ID} |`, ...values);
   },
+  /**
+   * Write to the module's namespaced log channel.
+   * @param {unknown[]} values
+   * @returns {void}
+   */
   warn(...values) {
     console.warn(`${MODULE_ID} |`, ...values);
   },
+  /**
+   * Write to the module's namespaced log channel.
+   * @param {unknown[]} values
+   * @returns {void}
+   */
   error(...values) {
     console.error(`${MODULE_ID} |`, ...values);
   },
 });
 
+/**
+ * Report an operation failure and optionally notify the GM.
+ * @param {string} operation
+ * @param {unknown} error
+ * @param {{notify?: boolean}} [options]
+ * @returns {void}
+ */
 export function reportError(operation, error, { notify = true } = {}) {
   logger.error(operation, error);
   if (!notify) return;

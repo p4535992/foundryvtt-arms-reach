@@ -1,10 +1,27 @@
+/**
+ * Dispatch native Foundry user queries and authorize incoming actions.
+ * @module
+ */
+
+/** @import { Authorize, JsonPayload, JsonValue, LegacyReachArgs, PreparedQuery, QueryContext, QueryGame, QueryHandler, QueryOptions, QueryPayload, QueryRegistration, QueryResult, QueryUser, ReachAction, SocketEnvironment, TransportUser, UserResults } from "../types.js" */
+
 import { reachActions, reachPayload } from "./reach-queries.js";
 import { MODULE_ID } from "../constants.js";
 import { SocketlibProxy } from "./socketlib-proxy.js";
 
 const MAX_TIMEOUT = 2_147_483_647;
+/**
+ * Default to accepting only authenticated GM senders.
+ * @param {QueryUser} user
+ * @returns {boolean}
+ */
 const allowGM = (user) => user.isGM === true;
 
+/**
+ * Validate a finite timeout in milliseconds.
+ * @param {number} timeout
+ * @returns {number}
+ */
 function validateTimeout(timeout) {
   if (!Number.isFinite(timeout) || timeout <= 0 || timeout > MAX_TIMEOUT) {
     throw new TypeError(`Socket timeout must be a positive number no greater than ${MAX_TIMEOUT} milliseconds.`);
@@ -12,6 +29,11 @@ function validateTimeout(timeout) {
   return timeout;
 }
 
+/**
+ * Validate an action before using its namespaced query key.
+ * @param {string} action
+ * @returns {void}
+ */
 function validateAction(action) {
   if (typeof action !== "string" || !/^[A-Za-z][A-Za-z0-9_-]*$/u.test(action)) {
     throw new TypeError(
@@ -20,6 +42,12 @@ function validateAction(action) {
   }
 }
 
+/**
+ * Reject cycles, class instances and values outside the JSON data model.
+ * @param {unknown} value
+ * @param {Set<object>} [ancestors]
+ * @returns {void}
+ */
 function validateJson(value, ancestors = new Set()) {
   if (value === null || typeof value === "string" || typeof value === "boolean") return;
   if (typeof value === "number" && Number.isFinite(value)) return;
@@ -36,6 +64,11 @@ function validateJson(value, ancestors = new Set()) {
   ancestors.delete(value);
 }
 
+/**
+ * Require a JSON object or array suitable for a native query.
+ * @param {unknown} payload
+ * @returns {void}
+ */
 function validatePayload(payload) {
   if (payload === null || typeof payload !== "object") {
     throw new TypeError("Socket payload must be a JSON object or array.");
@@ -43,6 +76,11 @@ function validatePayload(payload) {
   validateJson(payload);
 }
 
+/**
+ * Check that the registry entry still has its original receiver and descriptor.
+ * @param {QueryRegistration | undefined} registration
+ * @returns {boolean}
+ */
 function ownsQuery(registration) {
   if (!registration?.descriptor) return false;
   const current = Object.getOwnPropertyDescriptor(registration.registry, registration.name);
@@ -58,7 +96,9 @@ function ownsQuery(registration) {
   );
 }
 
-/** A small adapter over Foundry V14 User queries; it does not implement a second RPC protocol. */
+/**
+ * Register and dispatch namespaced actions over Foundry's native user queries.
+ */
 export class ModuleSocket {
   #moduleId;
   #getGame;
@@ -69,6 +109,10 @@ export class ModuleSocket {
   #compat;
   #registrations = new Map();
 
+  /**
+   * Configure the native transport and its default timeout.
+   * @param {SocketEnvironment} [options]
+   */
   constructor({
     moduleId = MODULE_ID,
     getGame = () => globalThis.game,
@@ -89,20 +133,37 @@ export class ModuleSocket {
     this.#timeout = validateTimeout(timeout);
   }
 
+  /**
+   * Identify the transport used for delivery.
+   * @returns {"foundry"}
+   */
   get provider() {
     return "foundry";
   }
 
+  /**
+   * Whether the shared transport accepts queries.
+   * @returns {boolean}
+   */
   get active() {
     return this.#active;
   }
 
-  /** Opt-in socketlib-style instance methods; native payload/options signatures stay unchanged. */
+  /**
+   * Access the cached positional compatibility adapter.
+   * @returns {SocketlibProxy}
+   */
   get compat() {
     return (this.#compat ??= new SocketlibProxy(this, { getGame: this.#getGame }));
   }
 
-  /** Register on every client during init. authorize(user, payload) must resolve to true. */
+  /**
+   * Install a receiver on this client. Its authorization policy must resolve to true.
+   * @param {string} action
+   * @param {QueryHandler} handler
+   * @param {{authorize?: Authorize}} [options]
+   * @returns {this}
+   */
   register(action, handler, { authorize = allowGM } = {}) {
     validateAction(action);
     if (typeof handler !== "function" || typeof authorize !== "function") {
@@ -123,6 +184,12 @@ export class ModuleSocket {
       throw new Error(`Socket action is already registered or its registration was replaced: ${action}`);
     }
     if (name in registry) throw new Error(`Foundry query is already registered: ${name}`);
+    /**
+     * Dispatch a native query using the caller supplied by core.
+     * @param {JsonPayload} payload
+     * @param {QueryContext} context
+     * @returns {Promise<JsonValue>}
+     */
     const receiver = (payload, context) => this.#receive(action, payload, context);
     registry[name] = receiver;
     const descriptor = Object.getOwnPropertyDescriptor(registry, name);
@@ -130,21 +197,40 @@ export class ModuleSocket {
     return this;
   }
 
+  /**
+   * Allow dispatch and receipt after startup.
+   * @returns {this}
+   */
   activate() {
     this.#active = true;
     return this;
   }
 
+  /**
+   * Suspend query dispatch and receipt.
+   * @returns {this}
+   */
   deactivate() {
     this.#active = false;
     return this;
   }
 
+  /**
+   * Determine whether this service still owns the specified handler.
+   * @param {string} action
+   * @param {QueryHandler} handler
+   * @returns {boolean}
+   */
   ownsRegistration(action, handler) {
     const registration = this.#registrations.get(action);
     return Boolean(registration && registration.handler === handler && ownsQuery(registration));
   }
 
+  /**
+   * Remove a tracked action, preserving replacements owned by other registrations.
+   * @param {string} action
+   * @returns {boolean}
+   */
   unregister(action) {
     validateAction(action);
     const registration = this.#registrations.get(action);
@@ -156,12 +242,21 @@ export class ModuleSocket {
     return true;
   }
 
+  /**
+   * Release the adapter and the registrations owned by this service.
+   * @returns {void}
+   */
   dispose() {
     this.#compat?.dispose();
     this.deactivate();
     for (const action of this.#registrations.keys()) this.unregister(action);
   }
 
+  /**
+   * Resolve an action whose registered receiver still belongs to this service.
+   * @param {string} action
+   * @returns {QueryRegistration}
+   */
   #registration(action) {
     validateAction(action);
     const registration = this.#registrations.get(action);
@@ -171,6 +266,10 @@ export class ModuleSocket {
     return registration;
   }
 
+  /**
+   * Resolve the active game and its users.
+   * @returns {QueryGame}
+   */
   #game() {
     if (!this.#active) throw new Error("Socket service is not active.");
     const game = this.#getGame();
@@ -178,6 +277,13 @@ export class ModuleSocket {
     return game;
   }
 
+  /**
+   * Require an existing active user for the specified role in a query.
+   * @param {QueryGame} game
+   * @param {string} id
+   * @param {string} label
+   * @returns {TransportUser}
+   */
   #user(game, id, label) {
     const user = typeof id === "string" && id ? game.users.get(id) : undefined;
     if (!user) throw new Error(`${label} is missing or unknown.`);
@@ -185,6 +291,13 @@ export class ModuleSocket {
     return user;
   }
 
+  /**
+   * Authorize the canonical sender, invoke the receiver and validate its result.
+   * @param {string} action
+   * @param {JsonPayload} payload
+   * @param {{user?: QueryUser | string}} [context]
+   * @returns {Promise<JsonValue>}
+   */
   async #receive(action, payload, { user: contextUser } = {}) {
     const game = this.#game();
     const registration = this.#registration(action);
@@ -199,6 +312,13 @@ export class ModuleSocket {
     return result;
   }
 
+  /**
+   * Validate the action, sender permission, payload and timeout.
+   * @param {string} action
+   * @param {JsonPayload} payload
+   * @param {QueryOptions} options
+   * @returns {PreparedQuery}
+   */
   #prepare(action, payload, options) {
     const game = this.#game();
     const { name } = this.#registration(action);
@@ -214,6 +334,13 @@ export class ModuleSocket {
     return { game, name, options: { timeout } };
   }
 
+  /**
+   * Send one query to an active user.
+   * @param {PreparedQuery} request
+   * @param {string} userId
+   * @param {JsonPayload} payload
+   * @returns {Promise<JsonValue>}
+   */
   #query(request, userId, payload) {
     const target = this.#user(request.game, userId, "Query target");
     if (typeof target.query !== "function") throw new Error("Native Foundry User queries are unavailable.");
@@ -221,10 +348,27 @@ export class ModuleSocket {
     return target.query(request.name, payload, request.options);
   }
 
+  /**
+   * Query a specified active user with the caller's authority.
+   * @template {string} A
+   * @param {A} action
+   * @param {string} userId
+   * @param {QueryPayload<A>} [payload]
+   * @param {QueryOptions} [options]
+   * @returns {Promise<QueryResult<A>>}
+   */
   async executeAsUser(action, userId, payload = {}, options = {}) {
     return this.#query(this.#prepare(action, payload, options), userId, payload);
   }
 
+  /**
+   * Send one query to the active primary GM.
+   * @template {string} A
+   * @param {A} action
+   * @param {QueryPayload<A>} [payload]
+   * @param {QueryOptions} [options]
+   * @returns {Promise<QueryResult<A>>}
+   */
   async executeAsGM(action, payload = {}, options = {}) {
     const request = this.#prepare(action, payload, options);
     const gm = request.game.users.activeGM;
@@ -232,6 +376,13 @@ export class ModuleSocket {
     return this.#query(request, gm.id, payload);
   }
 
+  /**
+   * Query deduplicated recipients and keep their individual outcomes.
+   * @param {PreparedQuery} request
+   * @param {Iterable<string>} userIds
+   * @param {JsonPayload} payload
+   * @returns {Promise<UserResults<JsonValue>>}
+   */
   #queryMany(request, userIds, payload) {
     if (!userIds || typeof userIds === "string" || typeof userIds[Symbol.iterator] !== "function") {
       throw new TypeError("Socket user ids must be an iterable of user identifiers.");
@@ -243,17 +394,41 @@ export class ModuleSocket {
     return UserClass.queryMany(targets, request.name, payload, request.options);
   }
 
-  /** Return core's Map<User, PromiseSettledResult> unchanged. Duplicate recipients are queried once. */
+  /**
+   * Query the specified active users and retain results by user.
+   * @template {string} A
+   * @param {A} action
+   * @param {Iterable<string>} userIds
+   * @param {QueryPayload<A>} [payload]
+   * @param {QueryOptions} [options]
+   * @returns {Promise<UserResults<QueryResult<A>>>}
+   */
   async executeForUsers(action, userIds, payload = {}, options = {}) {
     return this.#queryMany(this.#prepare(action, payload, options), userIds, payload);
   }
 
+  /**
+   * Query the selected audience of active users and retain results by user.
+   * @template {string} A
+   * @param {A} action
+   * @param {QueryPayload<A>} [payload]
+   * @param {QueryOptions} [options]
+   * @returns {Promise<UserResults<QueryResult<A>>>}
+   */
   async executeForEveryone(action, payload = {}, options = {}) {
     const request = this.#prepare(action, payload, options);
     const ids = request.game.users.filter((user) => user.active).map((user) => user.id);
     return this.#queryMany(request, ids, payload);
   }
 
+  /**
+   * Query the selected audience of active users and retain results by user.
+   * @template {string} A
+   * @param {A} action
+   * @param {QueryPayload<A>} [payload]
+   * @param {QueryOptions} [options]
+   * @returns {Promise<UserResults<QueryResult<A>>>}
+   */
   async executeForOthers(action, payload = {}, options = {}) {
     const request = this.#prepare(action, payload, options);
     const ids = request.game.users
@@ -264,9 +439,19 @@ export class ModuleSocket {
 }
 
 // Importing the module does not inspect Foundry globals or register any remote operations.
-class ArmsReachSocket extends ModuleSocket {
+/**
+ * Add the legacy positional reach overload to the native query service.
+ */
+export class ArmsReachSocket extends ModuleSocket {
   // Existing Arms Reach macros pass a Token and target as positional arguments.
   // Normalize only these domain calls. Native payloads and options pass through.
+  /**
+   * Send one query to the active primary GM.
+   * @template {string} A
+   * @param {A} action
+   * @param {[payload?: QueryPayload<A>, options?: QueryOptions] | (A extends ReachAction ? LegacyReachArgs : never)} args
+   * @returns {Promise<QueryResult<A>>}
+   */
   async executeAsGM(action, ...args) {
     if (reachActions.includes(action) && args.length >= 2 && !Object.hasOwn(args[0] ?? {}, "tokenId")) {
       return super.executeAsGM(action, reachPayload(...args));
@@ -275,4 +460,5 @@ class ArmsReachSocket extends ModuleSocket {
   }
 }
 
+/** Shared native transport used by the registered macro API. */
 export const moduleSocket = new ArmsReachSocket();

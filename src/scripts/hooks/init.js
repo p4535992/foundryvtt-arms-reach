@@ -1,3 +1,8 @@
+/**
+ * Register services and settings at initialization.
+ * @module
+ */
+
 import { moduleApi } from "../api.js";
 import { HandlebarsHelpers } from "../handlebars-helpers.js";
 import { registerModuleApi } from "../module-registry.js";
@@ -7,6 +12,10 @@ import { registerSocketHandlers } from "../socket/handlers.js";
 import { registerKeyBindings, registerReachSettings } from "../reach-settings.js";
 import { ArmsReachFormConfig } from "../lib/ArmsReachFormConfig.js";
 
+/**
+ * Register settings, hooks and public services.
+ * @returns {void}
+ */
 export function onInit() {
   registerModuleApi(moduleApi);
   registerSettings();

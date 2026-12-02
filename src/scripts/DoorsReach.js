@@ -1,3 +1,10 @@
+/**
+ * Apply reach rules to doors.
+ * @module
+ */
+
+/** @import { DoorControl, ReachToken } from "./types.js" */
+
 import { checkElevation, getCharacterName, isRealNumber } from "./lib/lib.js";
 
 import {
@@ -10,7 +17,18 @@ import CONSTANTS from "./constants.js";
 import Logger from "./lib/Logger.js";
 import DistanceTools from "./lib/DistanceTools.js";
 
+/** Reach policy for doors. */
 export const DoorsReach = {
+  /**
+   * Apply the configured doors range, object override and GM selection rules.
+   * @param {ReachToken | null} selectedToken
+   * @param {DoorControl} targetPlaceableObject
+   * @param {boolean} [isRightHanler]
+   * @param {number} [maxDistance]
+   * @param {boolean} [useGrid]
+   * @param {string} [userId]
+   * @returns {boolean}
+   */
   globalInteractionDistance: function (
     selectedToken,
     targetPlaceableObject,
@@ -104,6 +122,13 @@ export const DoorsReach = {
     // }
   },
 
+  /**
+   * Try a nearby door after repeated movement in the same direction.
+   * @param {string} key
+   * @param {number} offsetx
+   * @param {number} offsety
+   * @returns {void}
+   */
   ifStuckInteract: function (key, offsetx, offsety) {
     if (!isFocusOnCanvas()) {
       return;
@@ -131,7 +156,9 @@ export const DoorsReach = {
   },
 
   /**
-   * Interact with door
+   * Forward an interaction to the nearest visible door within its effective range.
+   * @param {ReachToken | null} [token]
+   * @returns {unknown}
    */
   interactWithNearestDoor: function (token) {
     if (!token) {
@@ -175,6 +202,9 @@ export const DoorsReach = {
   },
 };
 
+/**
+ * Track keyboard timing and movement state for door interaction.
+ */
 export class ArmsReachVariables {
   static door_interaction_lastTime = 0;
   static door_interaction_keydown = false;

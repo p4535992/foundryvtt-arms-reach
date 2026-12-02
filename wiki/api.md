@@ -2,6 +2,19 @@
 
 A reach check answers a question about distance. Use its result in a macro before opening a sheet, moving a token or updating a document. Foundry still applies the current user's permissions to the interaction.
 
+## Type information for macros
+
+The JavaScript sources carry their public types in JSDoc. From a development checkout, run `npm ci` and `npm run types` to emit declarations under `.generated/types/`. In an editor, a type-only JSDoc import can identify the object that Foundry installs on the module record. This example assumes a macro source file at the root of the checkout.
+
+```js
+/** @type {typeof import("./.generated/types/src/scripts/api.js").moduleApi} */
+const armsReach = game.modules.get("arms-reach").api;
+const status = (await armsReach.whenReady).getStatus();
+console.log(status.version);
+```
+
+Run `npm run docs` to read the generated TypeDoc reference at `.generated/reference/index.html`. The [build guide](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/build/README.md) describes the checks used before release.
+
 ## Get the API
 
 In a world with Arms Reach active, run this script macro with one token selected and a second token targeted.

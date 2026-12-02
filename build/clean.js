@@ -1,8 +1,18 @@
+/**
+ * Validate and clean installable module directories.
+ * @module
+ */
+
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { PROJECT_ROOT, getModuleDirectory, isMain, readManifest, reportError } from "./config.js";
 
+/**
+ * Read metadata or report a missing path.
+ * @param {string} file
+ * @returns {Promise<import("node:fs").Stats | null>}
+ */
 async function statIfPresent(file) {
   try {
     return await fs.lstat(file);
@@ -12,6 +22,11 @@ async function statIfPresent(file) {
   }
 }
 
+/**
+ * Resolve the installable module directory and validate its boundaries.
+ * @param {{outRoot?: string, projectRoot?: string}} [options]
+ * @returns {Promise<string>}
+ */
 export async function prepareModuleDirectory({ outRoot = "dist", projectRoot = PROJECT_ROOT } = {}) {
   const { id } = readManifest(projectRoot);
   const parent = path.resolve(projectRoot, outRoot);
@@ -40,6 +55,11 @@ export async function prepareModuleDirectory({ outRoot = "dist", projectRoot = P
   return directory;
 }
 
+/**
+ * Clean generated output while optionally preserving development packs.
+ * @param {{outRoot?: string, projectRoot?: string, preservePacks?: boolean}} [options]
+ * @returns {Promise<string>}
+ */
 export async function cleanModuleDirectory({
   outRoot = "dist",
   projectRoot = PROJECT_ROOT,
@@ -53,6 +73,9 @@ export async function cleanModuleDirectory({
   return directory;
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({ options: { "out-root": { type: "string", default: "dist" } } });
   const directory = await cleanModuleDirectory({ outRoot: values["out-root"] });

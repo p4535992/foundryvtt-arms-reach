@@ -1,77 +1,92 @@
+/**
+ * Data records for door interactions and legacy placeable measurements.
+ * @module
+ */
+
+/**
+ * Source, destination and caller of a door interaction.
+ */
 export class DoorData {
-  /// DoorSourceData: door data of the source door (WARNING: this data may change in the future)
+  /** Departure endpoint data. @type {DoorSourceData | undefined} */
   sourceData;
-  /// string: id's of all selected token (tokens beeing teleported)
+  /** ID of the selected or owned source token. @type {string | undefined} */
   selectedOrOwnedTokenId;
-  /// DoorTargetData: door data of the target door (WARNING: this data may change in the future)
+  /** Destination endpoint data. @type {DoorTargetData | undefined} */
   targetData;
-  /// string: id of the user using the door (current user)
+  /** User who requested the interaction. @type {string | undefined} */
   userId;
 }
 
-/// WARNING: internal data - do not use if possible
+/**
+ * Destination metadata for a paired door.
+ */
 export class DoorTargetData {
-  /// Scene: target (partner) scene id or `null` if current scene
+  /** Partner scene identifier, or null for the current scene. @type {string | null | undefined} */
   scene;
-  /// string: door name (id for connection)
+  /** Name used to connect matching endpoints. @type {string | undefined} */
   name;
-  ///  string: door label or `null` for none
+  /** Optional display label. @type {string | null | undefined} */
   label;
-  ///  string: door icon (image path) or `null` for default
+  /** Optional custom icon path. @type {string | null | undefined} */
   icon;
-  /// boolean: disabled (locked on `true`)
+  /** Whether the endpoint is locked. @type {boolean | undefined} */
   disabled;
-  /// boolean:  hide from players (hidden on `true`)
+  /** Whether the endpoint is hidden from players. @type {boolean | undefined} */
   hidden;
-  /// boolean:  animate movement within scene (animate on `true`)
+  /** Whether an in-scene move is animated. @type {boolean | undefined} */
   animate;
-  /// number: x position of target door
+  /** Horizontal canvas coordinate in pixels. @type {number | undefined} */
   x;
-  /// number: y position of target door
+  /** Vertical canvas coordinate in pixels. @type {number | undefined} */
   y;
 }
 
-/// WARNING: internal data - do not use if possible
+/**
+ * Source metadata for a paired door.
+ */
 export class DoorSourceData {
-  /// Scene: target (partner) scene id or `null` if current scene
+  /** Partner scene identifier, or null for the current scene. @type {string | null | Record<string, never>} */
   scene = {};
-  /// string: door name (id for connection)
+  /** Name used to connect matching endpoints. @type {string} */
   name = "";
-  /// string: door label or `null` for none
+  /** Optional display label. @type {string | null} */
   label = "";
-  /// string: door icon (image path) or `null` for default
+  /** Optional custom icon path. @type {string | null} */
   icon = "";
-  /// boolean: disabled (locked on `true`)
+  /** Whether the endpoint is locked. @type {boolean} */
   disabled = false;
-  /// boolean: hide from players (hidden on `true`)
+  /** Whether the endpoint is hidden from players. @type {boolean} */
   hidden = false;
-  /// boolean: animate movement within scene (animate on `true`)
+  /** Whether an in-scene move is animated. @type {boolean} */
   animate = false;
-  /// number: x position of target door
+  /** Horizontal canvas coordinate in pixels. @type {number} */
   x = 0;
-  /// number: y position of target door
+  /** Vertical canvas coordinate in pixels. @type {number} */
   y = 0;
 }
 
+/**
+ * Pixel geometry and document identity used by legacy distance helpers.
+ */
 export class ArmsreachData {
-  /// number: x position of target
+  /** Horizontal canvas coordinate in pixels. @type {number} */
   x = 0;
-  /// number: y position of target
+  /** Vertical canvas coordinate in pixels. @type {number} */
   y = 0;
-  /// number: w width of target
+  /** Width in pixels. @type {number} */
   w = 0;
-  /// number: h height of target
+  /** Height in pixels. @type {number} */
   h = 0;
-  /// document type
+  /** Foundry document type. @type {string} */
   documentName = "";
-  /// string: id document
+  /** Embedded document identifier. @type {string} */
   id = "";
-  // number:
+  /** Horizontal center in pixels. @type {number} */
   centerX = 0;
-  // number:
+  /** Vertical center in pixels. @type {number} */
   centerY = 0;
-  // number
+  /** Vertical position used by the distance helper. @type {number} */
   centerZ = 0;
-  // any:
+  /** Underlying document or initial empty snapshot. @type {Partial<import("./types.js").ReachDocument>} */
   placeableObjectData = {};
 }

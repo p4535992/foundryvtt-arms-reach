@@ -78,7 +78,7 @@ Use `game.modules.get("arms-reach").api` for local checks and `api.socket` for q
 
 ## Development
 
-Use Node.js 24 and run `npm ci`. Run `npm run check` to validate the source, formatting, tests and installable distribution. The build writes to `dist/arms-reach/`. See [the build guide](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/build/README.md) for watch mode, local linking and release preparation.
+Use Node.js 24 and run `npm ci`. Run `npm run check` to validate the source, formatting, tests and installable distribution. Generate TypeScript declarations with `npm run types` or the searchable HTML developer reference with `npm run docs`. The build writes to `dist/arms-reach/`. See [the build guide](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/build/README.md) for watch mode, local linking and release preparation.
 
 This source targets Foundry VTT 14. The release workflow takes an explicit version with a matching dated entry in `CHANGELOG.md` and produces `module.zip` and `module.json`.
 

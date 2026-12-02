@@ -1,10 +1,27 @@
+/**
+ * Apply reach rules to stairways.
+ * @module
+ */
+
+/** @import { Placeable, ReachDocument, ReachToken } from "./types.js" */
+
 import { checkElevation, getCharacterName, isRealNumber } from "./lib/lib.js";
 import { getReachContext, getFirstPlayerToken, interactionFailNotification } from "./ArmsReachHelper.js";
 import CONSTANTS from "./constants.js";
 import Logger from "./lib/Logger.js";
 import DistanceTools from "./lib/DistanceTools.js";
 
+/** Reach policy for stairways. */
 export const StairwaysReach = {
+  /**
+   * Apply the configured stairways range, object override and GM selection rules.
+   * @param {ReachToken | null} selectedToken
+   * @param {Placeable | ReachDocument} targetPlaceableObject
+   * @param {number} [maxDistance]
+   * @param {boolean} [useGrid]
+   * @param {string} [userId]
+   * @returns {boolean}
+   */
   globalInteractionDistance: function (
     selectedToken,
     targetPlaceableObject,
@@ -103,61 +120,68 @@ export const StairwaysReach = {
   },
 };
 
+/**
+ * Teleport interaction received from the stairway integration.
+ */
 export class Data {
-  /// string: scene id of the stairway used (source scene of teleport)
+  /** Scene containing the departure stairway. @type {string | undefined} */
   sourceSceneId;
-  /// SourceData: stairway data of the source stairway (WARNING: this data may change in the future)
+  /** Departure endpoint data. @type {SourceData | undefined} */
   sourceData;
-  /// string[]: id's of all selected token (tokens beeing teleported)
+  /** IDs of the tokens selected for teleportation. @type {string[] | undefined} */
   selectedTokenId;
-  /// string: target scene id of the stairway or `null` (target scene of the teleport of `null` if current scene)
+  /** Destination scene, or null for the current scene. @type {string | null | undefined} */
   targetSceneId;
-  /// TargetData: stairway data of the target stairway (WARNING: this data may change in the future)
+  /** Destination endpoint data. @type {TargetData | undefined} */
   targetData;
-  /// string: id of the user using the stairway (current user)
+  /** User who requested the interaction. @type {string | undefined} */
   userId;
 }
 
-/// WARNING: internal data - do not use if possible
+/**
+ * Destination stairway data supplied by the integration.
+ */
 export class TargetData {
-  /// Scene: target (partner) scene id or `null` if current scene
+  /** Partner scene identifier, or null for the current scene. @type {string | null | undefined} */
   scene;
-  /// string: stairway name (id for connection)
+  /** Name used to connect matching endpoints. @type {string | undefined} */
   name;
-  /// string: stairway label or `null` for none
+  /** Optional display label. @type {string | null | undefined} */
   label;
-  /// string: stairway icon (image path) or `null` for default
+  /** Optional custom icon path. @type {string | null | undefined} */
   icon;
-  /// boolean: disabled (locked on `true`)
+  /** Whether the endpoint is locked. @type {boolean | undefined} */
   disabled;
-  /// boolean: hide from players (hidden on `true`)
+  /** Whether the endpoint is hidden from players. @type {boolean | undefined} */
   hidden;
-  /// boolean: animate movement within scene (animate on `true`)
+  /** Whether an in-scene move is animated. @type {boolean | undefined} */
   animate;
-  /// number: x position of target stairway
+  /** Horizontal canvas coordinate in pixels. @type {number | undefined} */
   x;
-  /// number: y position of target stairway
+  /** Vertical canvas coordinate in pixels. @type {number | undefined} */
   y;
 }
 
-/// WARNING: internal data - do not use if possible
+/**
+ * Departure stairway data supplied by the integration.
+ */
 export class SourceData {
-  /// Scene: target (partner) scene id or `null` if current scene
+  /** Partner scene identifier, or null for the current scene. @type {string | null | undefined} */
   scene;
-  /// string: stairway name (id for connection)
+  /** Name used to connect matching endpoints. @type {string | undefined} */
   name;
-  /// string: stairway label or `null` for none
+  /** Optional display label. @type {string | null | undefined} */
   label;
-  /// string: stairway icon (image path) or `null` for default
+  /** Optional custom icon path. @type {string | null | undefined} */
   icon;
-  /// boolean: disabled (locked on `true`)
+  /** Whether the endpoint is locked. @type {boolean | undefined} */
   disabled;
-  /// boolean: hide from players (hidden on `true`)
+  /** Whether the endpoint is hidden from players. @type {boolean | undefined} */
   hidden;
-  /// boolean: animate movement within scene (animate on `true`)
+  /** Whether an in-scene move is animated. @type {boolean | undefined} */
   animate;
-  /// number: x position of target stairway
+  /** Horizontal canvas coordinate in pixels. @type {number | undefined} */
   x;
-  /// number: y position of target stairway
+  /** Vertical canvas coordinate in pixels. @type {number | undefined} */
   y;
 }

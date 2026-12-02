@@ -1,8 +1,20 @@
+/**
+ * Configure the module build and local development server.
+ * @module
+ */
+
+/** @import { BuildOptions } from "./build/types.js" */
+
 import path from "node:path";
 import { defineConfig } from "vite";
 import { PROJECT_ROOT, getModuleDirectory, readFoundryConfig, readManifest } from "./build/config.js";
 import { createResourcesPlugin } from "./build/build.js";
 
+/**
+ * Create the Vite configuration for build, watch or local development.
+ * @param {BuildOptions} [options]
+ * @returns {import("vite").UserConfig}
+ */
 export function createModuleConfig({
   projectRoot = PROJECT_ROOT,
   command = "build",

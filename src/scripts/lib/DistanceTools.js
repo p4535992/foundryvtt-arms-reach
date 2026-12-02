@@ -1,4 +1,17 @@
+/**
+ * Normalize scene geometry and measure distances between placeables.
+ * @module
+ */
+
+/** @import { DistanceOptions, Footprint, HeightRange, ReachDocument, ReachTarget } from "../types.js" */
+
 // All points passed to these helpers use scene distance units.
+/**
+ * Measure from a point to the nearest point of a finite segment.
+ * @param {number[]} point
+ * @param {number[]} segment
+ * @returns {number}
+ */
 function pointToSegment([x, y], [ax, ay, bx, by]) {
   const dx = bx - ax;
   const dy = by - ay;
@@ -7,7 +20,20 @@ function pointToSegment([x, y], [ax, ay, bx, by]) {
   return Math.hypot(x - ax - t * dx, y - ay - t * dy);
 }
 
+/**
+ * Measure the shortest separation of two finite wall segments.
+ * @param {number[]} a
+ * @param {number[]} b
+ * @returns {number}
+ */
 function segmentDistance(a, b) {
+  /**
+   * Return the signed cross product used for intersection testing.
+   * @param {number[]} segment
+   * @param {number} px
+   * @param {number} py
+   * @returns {number}
+   */
   function side([x, y, endX, endY], px, py) {
     return (endX - x) * (py - y) - (endY - y) * (px - x);
   }
@@ -20,6 +46,12 @@ function segmentDistance(a, b) {
   );
 }
 
+/**
+ * Measure from a wall segment to another segment or footprint.
+ * @param {number[]} segment
+ * @param {Footprint} target
+ * @returns {number}
+ */
 function wallDistance(segment, target) {
   if (target.segment) return segmentDistance(segment, target.segment);
   const left = target.x - target.width / 2;
@@ -37,6 +69,9 @@ function wallDistance(segment, target) {
   return Math.min(...edges.map((edge) => segmentDistance(segment, edge)));
 }
 
+/**
+ * Convert Foundry scene geometry to a common unit system for reach measurements.
+ */
 export default class DistanceTools {
   //a quick way to map dimensions to their specific [D]imensions [S]ize [K]eys
   static DSK = {
@@ -48,11 +83,9 @@ export default class DistanceTools {
   static DEGtoRAD = Math.PI / 180;
 
   /**
-   * Work out all relevant x and y related information (x, y, width, height) (in scene units)
-   *
-   * @param {document} ObjectDoc 		the document of a placeable object
-   *
-   * @returns {object}					containing the x, y, width, height, and rotation information (if available, undefined otherwise)
+   * Convert horizontal bounds and wall endpoints to scene units.
+   * @param {ReachDocument} ObjectDoc
+   * @returns {Footprint}
    */
   static xyData(ObjectDoc) {
     const scene = ObjectDoc.parent;
@@ -114,11 +147,9 @@ export default class DistanceTools {
   }
 
   /**
-   * Work out all relevant z related information (z, bottom, top, depth) (including for wall height and levels)
-   *
-   * @param {document} ObjectDoc 		the document of a placeable object
-   *
-   * @returns {object} 				containing the top, bottom, z, and depth information if available or undefined otherwise
+   * Read the object's vertical extent from elevation and active integrations.
+   * @param {ReachDocument} ObjectDoc
+   * @returns {HeightRange | undefined}
    */
   static zData(ObjectDoc) {
     if (game.modules.get("wall-height")?.active) {
@@ -175,22 +206,18 @@ export default class DistanceTools {
   }
 
   /**
-   * Determine all informations regarding x,y, and z of a document
-   *
-   * @param {document} ObjectDoc 		the document of a placeable object
-   *
-   * @returns {object}					containing the x, y, width, height, top, bottom, z, and depth information (if available, undefined otherwise)
+   * Combine horizontal bounds with any available vertical extent.
+   * @param {ReachDocument} ObjectDoc
+   * @returns {Footprint & Partial<HeightRange>}
    */
   static xyzData(ObjectDoc) {
     return { ...DistanceTools.xyData(ObjectDoc), ...DistanceTools.zData(ObjectDoc) };
   }
 
   /**
-   * Make sure a document is used for other function
-   *
-   * @param {object} Object 			any type of object or document
-   *
-   * @returns {document}				returns a document (as used by most other functions in this file)
+   * Unwrap a document, rendered placeable or door control.
+   * @param {ReachTarget | null | undefined} Object
+   * @returns {ReachDocument | undefined}
    */
   static documentof(Object) {
     if (Object?.documentName) {
@@ -211,15 +238,11 @@ export default class DistanceTools {
   }
 
   /**
-   * Calculate the distance between two positions, including the z distance if both objects have a z position
-   * normally uses the center points, can be set to calculate the distance of the closest points of both positions (assuming boxes)
-   *
-   * @param {document} position1 		position data of object 1
-   * @param {document} position2 		position data of object 2
-   * @param {Object} [settings]
-   * @param {boolean} [settings.closestPoint=false] if the closest points of object1 and object2 to one another should be used
-   *
-   * @returns {number}					the distance between position1 and position2
+   * Measure the separation of two normalized positions.
+   * @param {Footprint & Partial<HeightRange>} position1
+   * @param {Footprint & Partial<HeightRange>} position2
+   * @param {DistanceOptions} [settings]
+   * @returns {number}
    */
   static distance(position1, position2, settings = { closestPoint: false }) {
     let distance = [];
@@ -258,15 +281,11 @@ export default class DistanceTools {
   }
 
   /**
-   * Calculates the distance between two placeables objects
-   *
-   * @param {object} object1 							placeable object 1
-   * @param {object} object2 							placeable object 2
-   * @param {Object} [settings]
-   * @param {boolean} [settings.closestPoint=false] 	if the closest points of object1 and object2 to one another should be used
-   * @param {boolean} [settings.includez=true]      	if the z coordinate should be included in the calculations
-   *
-   * @returns {number}					calculated distance
+   * Convert both inputs to scene geometry and measure their separation.
+   * @param {ReachTarget} object1
+   * @param {ReachTarget} object2
+   * @param {DistanceOptions} [settings]
+   * @returns {number | undefined}
    */
   static distancebetween(object1, object2, settings = { closestPoint: false, includez: true }) {
     let document1 = DistanceTools.documentof(object1);
@@ -284,17 +303,12 @@ export default class DistanceTools {
   }
 
   /**
-   * Calculate if object1 and object2 are close enough to interact with one another
-   *
-   * @param {object} object1 			            	placeable object 1
-   * @param {object} object2 			            	placeable object 2
-   * @param {number} distance 			          		interaction distance to be checked
-   * @param {Object} [settings]
-   * @param {boolean} [settings.closestPoint=false] 	if the closest points of object1 and object2 to one another should be used
-   * @param {boolean} [settings.includez=true]      	if the z coordinate should be included in the calculations
-   * @param {boolean} [settings.useGrid=false]      	if you want to check the distance with the grid system on the scene
-   *
-   * @returns {boolean}				              if interaction is possible
+   * Compare measured separation to the supplied range in scene units or grid intervals.
+   * @param {ReachTarget} object1
+   * @param {ReachTarget} object2
+   * @param {number} distance
+   * @param {DistanceOptions} [settings]
+   * @returns {boolean}
    */
   static canInteract(object1, object2, distance, settings = { closestPoint: false, includez: true, useGrid: false }) {
     let calculatedDistance = DistanceTools.distancebetween(object1, object2, settings);

@@ -18,6 +18,18 @@ Prefer the npm aliases so the command interface remains independent of file plac
 | check-dist.js     | `npm run check`                                                     | Check the production distribution using freshly compiled packs in temporary storage           |
 | verify-package.js | `npm run verify:package`                                            | Verify a built module or release archive                                                      |
 
+## JavaScript types and developer reference
+
+Run `npm ci` with Node.js 24 to install the pinned development tools.
+
+| Command               | Result                                                                                                                                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run types`       | Emit declarations in `.generated/types/` from the runtime, tooling, configuration and test JavaScript files.                                                             |
+| `npm run types:check` | Rebuild declarations, check the emitted tree with TypeScript in strict mode and compile representative macro calls, including calls that must be rejected.               |
+| `npm run docs`        | Generate TypeDoc HTML at `.generated/reference/index.html` and validate documentation for exported functions, classes, methods and accessors. Warnings fail the command. |
+
+Use typed JSDoc parameters and return values for new callable interfaces. Shared runtime types live in `src/scripts/types.js` and packaging types in `build/types.js`. Import these with JSDoc `@import` so they introduce no runtime dependency. Like Foundry’s JavaScript sources, the project uses `allowJs`, `declaration` and `emitDeclarationOnly` for declaration generation. The normal module build and release ZIP contain executable JavaScript. The generated developer files stay in the checkout.
+
 ## Rename or version a module
 
 ```sh

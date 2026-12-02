@@ -1,3 +1,10 @@
+/**
+ * Prepare archives, manifests and release notes.
+ * @module
+ */
+
+/** @import { ChangelogEntry, PackageInput, PackageOutput } from "./types.js" */
+
 import fs from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -15,12 +22,22 @@ import {
   verifyPackage,
 } from "./verify-package.js";
 
+/** Opening marker for managed installation notes. */
 export const INSTALL_SECTION_START = "<!-- foundry-module-template:installation:start -->";
+/** Closing marker for managed installation notes. */
 export const INSTALL_SECTION_END = "<!-- foundry-module-template:installation:end -->";
+/** Opening marker for managed release changes. */
 export const CHANGELOG_SECTION_START = "<!-- foundry-module-template:changelog:start -->";
+/** Closing marker for managed release changes. */
 export const CHANGELOG_SECTION_END = "<!-- foundry-module-template:changelog:end -->";
 const ARTIFACT_NAMES = ["module.json", "module.zip", "install-section.md", "changelog-section.md"];
 
+/**
+ * Prepare the dedicated asset directory outside the packaged module.
+ * @param {string} directory
+ * @param {string} moduleDirectory
+ * @returns {string}
+ */
 function prepareArtifactDirectory(directory, moduleDirectory) {
   const output = path.resolve(directory);
   if (moduleDirectory) {
@@ -62,6 +79,12 @@ function prepareArtifactDirectory(directory, moduleDirectory) {
   return output;
 }
 
+/**
+ * Replace a generated file after writing all of its bytes.
+ * @param {string} filename
+ * @param {Buffer} bytes
+ * @returns {void}
+ */
 function writeAtomic(filename, bytes) {
   const temporary = filename + "." + process.pid + "." + randomUUID() + ".tmp";
   try {
@@ -72,6 +95,11 @@ function writeAtomic(filename, bytes) {
   }
 }
 
+/**
+ * Render installation instructions with the exact release URLs.
+ * @param {{tag: string, repository: string, moduleId: string}} options
+ * @returns {string}
+ */
 export function renderInstallationSection({ tag, repository, moduleId }) {
   validateModuleId(moduleId);
   const { version } = parseReleaseTag(tag);
@@ -97,6 +125,11 @@ export function renderInstallationSection({ tag, repository, moduleId }) {
   return text.trimEnd();
 }
 
+/**
+ * Format a validated changelog entry for the release body.
+ * @param {ChangelogEntry} entry
+ * @returns {string}
+ */
 export function renderChangelogSection(entry) {
   return [
     CHANGELOG_SECTION_START,
@@ -109,6 +142,14 @@ export function renderChangelogSection(entry) {
   ].join("\n");
 }
 
+/**
+ * Replace one marked release section while preserving surrounding prose.
+ * @param {string} existingBody
+ * @param {string} section
+ * @param {string} startMarker
+ * @param {string} endMarker
+ * @returns {string}
+ */
 function replaceManagedSection(existingBody, section, startMarker, endMarker) {
   const body = existingBody ?? "";
   if (typeof body !== "string") throw new Error("Existing release body must be a string.");
@@ -129,6 +170,13 @@ function replaceManagedSection(existingBody, section, startMarker, endMarker) {
   return body.slice(0, start) + section + body.slice(end + endMarker.length);
 }
 
+/**
+ * Update installation and changelog sections in an existing release description.
+ * @param {string} existingBody
+ * @param {string} installationSection
+ * @param {string} [changelogSection]
+ * @returns {string}
+ */
 export function updateReleaseBody(existingBody, installationSection, changelogSection) {
   const body = changelogSection
     ? replaceManagedSection(existingBody, changelogSection, CHANGELOG_SECTION_START, CHANGELOG_SECTION_END)
@@ -137,8 +185,9 @@ export function updateReleaseBody(existingBody, installationSection, changelogSe
 }
 
 /**
- * Package an already-built module without running Vite or touching its source
- * manifest. This is also the dependency-free entry point used by fixture tests.
+ * Produce an installable ZIP and a byte-identical standalone manifest.
+ * @param {PackageInput} options
+ * @returns {PackageOutput}
  */
 export function packageExistingDirectory({ moduleDirectory, artifactDirectory, tag, repository }) {
   const { version } = parseReleaseTag(tag);
@@ -175,6 +224,12 @@ export function packageExistingDirectory({ moduleDirectory, artifactDirectory, t
   return { manifest, manifestPath, zipPath, fileCount: files.size };
 }
 
+/**
+ * Run a build helper in a separate Node process.
+ * @param {string} script
+ * @param {string[]} args
+ * @returns {void}
+ */
 function runNodeScript(script, args) {
   const result = spawnSync(process.execPath, [path.join(PROJECT_ROOT, script), ...args], {
     cwd: PROJECT_ROOT,
@@ -186,6 +241,11 @@ function runNodeScript(script, args) {
   if (result.status !== 0) throw new Error(script + " failed; release artifacts were not produced.");
 }
 
+/**
+ * Stage, build and package a tagged module without changing the source manifest.
+ * @param {{tag: string, repository: string, artifactDirectory?: string, keepStage?: boolean}} options
+ * @returns {PackageOutput}
+ */
 export function prepareRelease({
   tag,
   repository,
@@ -221,6 +281,9 @@ export function prepareRelease({
   }
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 function main() {
   const { values } = parseArgs({
     options: {

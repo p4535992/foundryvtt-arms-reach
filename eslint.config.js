@@ -1,3 +1,8 @@
+/**
+ * Configure JavaScript linting for Foundry, Node and development scripts.
+ * @module
+ */
+
 import js from "@eslint/js";
 import globals from "globals";
 
@@ -13,6 +18,7 @@ export default [
     ignores: [
       "node_modules/**",
       "dist/**",
+      ".generated/**",
       "artifacts/**",
       ".release-stage/**",
       ".vite-cache/**",

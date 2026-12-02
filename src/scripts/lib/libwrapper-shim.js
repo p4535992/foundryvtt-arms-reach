@@ -1,8 +1,18 @@
+/**
+ * Provide method wrapping when the optional wrapper service is unavailable.
+ * @module
+ */
+
 // SPDX-License-Identifier: MIT
 // Copyright © 2021 fvtt-lib-wrapper Rui Pinheiro
 // Local changes: JavaScript, lazy selection, explicit validation, no eager dialog,
 // and globalThis-only target resolution instead of eval.
 
+/**
+ * Split a wrapper path into its global property chain.
+ * @param {string} target
+ * @returns {string[]}
+ */
 function parseTarget(target) {
   const parts = [];
   let position = 0;
@@ -29,30 +39,58 @@ function parseTarget(target) {
 }
 
 /**
- * A small compatibility fallback, not the full libWrapper API. It only handles
- * targets reachable from globalThis and does not implement unregister/conflicts.
+ * Install compatible method wrappers when the full wrapper service is unavailable.
  */
 export class LibWrapperFallback {
+  /**
+   * Identify this implementation as the bundled fallback.
+   * @returns {boolean}
+   */
   static get is_fallback() {
     return true;
   }
 
+  /**
+   * Registration mode accepted by the fallback.
+   * @returns {string}
+   */
   static get WRAPPER() {
     return "WRAPPER";
   }
 
+  /**
+   * Registration mode accepted by the fallback.
+   * @returns {string}
+   */
   static get MIXED() {
     return "MIXED";
   }
 
+  /**
+   * Registration mode accepted by the fallback.
+   * @returns {string}
+   */
   static get OVERRIDE() {
     return "OVERRIDE";
   }
 
+  /**
+   * Registration mode accepted by the fallback.
+   * @returns {string}
+   */
   static get LISTENER() {
     return "LISTENER";
   }
 
+  /**
+   * Patch the requested method or accessor and preserve its receiver.
+   * @param {string} packageId
+   * @param {string} target
+   * @param {(...args: unknown[]) => unknown} callback
+   * @param {string | number} [type]
+   * @param {{chain?: boolean, bind?: unknown[]}} [options]
+   * @returns {void}
+   */
   static register(packageId, target, callback, type = "MIXED", { chain, bind = [] } = {}) {
     if (!packageId || typeof target !== "string" || typeof callback !== "function") {
       throw new TypeError("libWrapper fallback requires a package ID, target string, and callback.");
@@ -102,6 +140,10 @@ export class LibWrapperFallback {
   }
 }
 
+/**
+ * Select the active wrapper implementation for this client.
+ * @returns {Pick<typeof LibWrapperFallback, "register" | "is_fallback">}
+ */
 export function getLibWrapper() {
   const implementation = globalThis.libWrapper;
   if (implementation?.is_fallback === false && typeof implementation.register === "function") {

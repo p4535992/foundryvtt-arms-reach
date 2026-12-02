@@ -1,9 +1,22 @@
+/**
+ * Resolve source tokens, optional tag filters and legacy distance measurements.
+ * @module
+ */
+
+/** @import { ReachDocument, DoorControl, Placeable, Point, Point3, ReachSnapshot, ReachTarget, ReachToken } from "./types.js" */
+
 import { getTokenHeightPatched } from "./lib/lib.js";
 import CONSTANTS from "./constants.js";
 import Logger from "./lib/Logger.js";
 
 // A remote query has an explicit source token. The recipient's token selection
 // and GM privileges must not change the requesting player's reach.
+/**
+ * Resolve GM status and selection count for the actual caller.
+ * @param {string | undefined} userId
+ * @param {ReachToken | null | undefined} [token]
+ * @returns {{isGM: boolean, selectedCount: number}}
+ */
 export function getReachContext(userId, token) {
   const local = userId == null || userId === game.user?.id;
   const user = local ? game.user : game.users.get(userId);
@@ -14,9 +27,12 @@ export function getReachContext(userId, token) {
 }
 
 /**
- * @param doorControl or placeable
- * @param charCenter
- * @returns
+ * Calculate legacy reach from an object's geometry and a source token.
+ * @param {ReachSnapshot} armsreachData
+ * @param {ReachToken} selectedToken
+ * @param {string} documentName
+ * @param {boolean} useGrids
+ * @returns {number}
  */
 export const computeDistanceBetweenCoordinates = function (armsreachData, selectedToken, documentName, useGrids) {
   const xPlaceable = armsreachData.x; //armsreachData._validPosition?.x ? armsreachData._validPosition?.x : armsreachData.x;
@@ -50,7 +66,10 @@ export const computeDistanceBetweenCoordinates = function (armsreachData, select
 };
 
 /**
- * Get the geometric center of a placeable
+ * Find the pixel center of a placeable, accounting for its document type.
+ * @param {ReachTarget} placeableObject
+ * @param {{w?: number, h?: number}} [grid]
+ * @returns {Point}
  */
 export const getCenter = function (placeableObject, grid = {}) {
   const objData = placeableObject.document ? placeableObject.document : placeableObject;
@@ -84,7 +103,9 @@ export const getCenter = function (placeableObject, grid = {}) {
 };
 
 /**
- * Get token center
+ * Resolve a token's occupied grid position or geometric center.
+ * @param {ReachToken} token
+ * @returns {Point}
  */
 export const getTokenCenter = function (token) {
   // const tokenCenter = { x: token.x + token.w / 2, y: token.y + token.h / 2 };
@@ -99,7 +120,9 @@ export const getTokenCenter = function (token) {
 };
 
 /**
- * Calculate the occupied grid shape for a token
+ * List grid offsets occupied by the token.
+ * @param {ReachToken} token
+ * @returns {Point[]}
  */
 function getTokenShape(token) {
   let scene = canvas.scene;
@@ -151,7 +174,9 @@ function getTokenShape(token) {
   }
 }
 /**
- * Determine the size of a token on a hex grid
+ * Determine the occupied hex size for a token.
+ * @param {ReachToken} token
+ * @returns {number}
  */
 function _getHexTokenSize(token) {
   const size = token.document.width;
@@ -161,7 +186,10 @@ function _getHexTokenSize(token) {
   return size;
 }
 /**
- * Resolve the alternate hex orientation for this token size
+ * Read the token's alternate orientation for a hex size.
+ * @param {ReachToken} token
+ * @param {number} size
+ * @returns {boolean}
  */
 function _getAltOrientationFlagForToken(token, size) {
   const hexSizeSupport = game.modules.get("hex-size-support")?.api;
@@ -174,7 +202,9 @@ function _getAltOrientationFlagForToken(token, size) {
 }
 
 /**
- * Interation fail messages
+ * Display a failed reach check when notifications are enabled.
+ * @param {string} message
+ * @returns {void}
  */
 export const interactionFailNotification = function (message) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "notificationsInteractionFail")) {
@@ -184,7 +214,9 @@ export const interactionFailNotification = function (message) {
 };
 
 /**
- * Returns the first selected token
+ * Return the single selected token, excluding the clicked target.
+ * @param {ReachToken | null} [excluded]
+ * @returns {ReachToken | null}
  */
 export function getFirstPlayerTokenSelectedNo(excluded) {
   const selected = canvas.tokens?.controlled;
@@ -196,17 +228,30 @@ export function getFirstPlayerTokenSelectedNo(excluded) {
   return token;
 }
 
+/**
+ * Return the single selected token, if available.
+ * @returns {ReachToken | null}
+ */
 export function getFirstPlayerTokenSelected() {
   return getFirstPlayerTokenSelectedNo();
 }
 
-/** Resolve one source token, optionally excluding the clicked target from the fallback. */
+/**
+ * Resolve a controlled or owned token other than the clicked target.
+ * @param {ReachToken | null} [excluded]
+ * @returns {ReachToken | null}
+ */
 export function getFirstPlayerTokenNo(excluded) {
   const layer = canvas.tokens;
   if (!layer?.controlled || layer.controlled.length > 1) return null;
   if (layer.controlled.length && layer.controlled[0].id !== excluded?.id) return getFirstPlayerTokenSelected();
   if (!game.settings.get(CONSTANTS.MODULE_ID, "useOwnedTokenIfNoTokenIsSelected")) return null;
   const characterId = game.user?.character?.id;
+  /**
+   * Exclude the target from source-token candidates.
+   * @param {ReachToken} token
+   * @returns {boolean}
+   */
   const allowed = (token) => token.id !== excluded?.id;
   const assigned =
     characterId && layer.placeables?.find((token) => allowed(token) && token.document.actorId === characterId);
@@ -219,10 +264,18 @@ export function getFirstPlayerTokenNo(excluded) {
   return token;
 }
 
+/**
+ * Resolve the user's selected token or enabled owned-token fallback.
+ * @returns {ReachToken | null}
+ */
 export function getFirstPlayerToken() {
   return getFirstPlayerTokenNo();
 }
 
+/**
+ * Test whether the game canvas currently has focus.
+ * @returns {boolean}
+ */
 export const isFocusOnCanvas = function () {
   if (
     !document.activeElement ||
@@ -236,6 +289,11 @@ export const isFocusOnCanvas = function () {
   }
 };
 
+/**
+ * Restore control of the previous token if reselection is enabled.
+ * @param {ReachToken | null} [character]
+ * @returns {void}
+ */
 export const reselectTokenAfterInteraction = function (character) {
   // If settings is true do not deselect the current select token
   if (game.settings.get(CONSTANTS.MODULE_ID, "forceReSelection")) {
@@ -273,6 +331,11 @@ export const reselectTokenAfterInteraction = function (character) {
   }
 };
 
+/**
+ * Check the configured tag filter for this stairway.
+ * @param {Placeable | ReachDocument} placeable
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForStairway = function (placeable) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerStairwayIntegration")) {
     return true;
@@ -286,6 +349,11 @@ export const checkTaggerForAmrsreachForStairway = function (placeable) {
   }
 };
 
+/**
+ * Check the configured tag filter for this token.
+ * @param {Placeable} placeableToken
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForToken = function (placeableToken) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerTokenIntegration")) {
     return true;
@@ -299,6 +367,11 @@ export const checkTaggerForAmrsreachForToken = function (placeableToken) {
   }
 };
 
+/**
+ * Check the configured tag filter for this note.
+ * @param {Placeable} placeableNote
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForNote = function (placeableNote) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerNoteIntegration")) {
     return true;
@@ -312,6 +385,11 @@ export const checkTaggerForAmrsreachForNote = function (placeableNote) {
   }
 };
 
+/**
+ * Check the configured tag filter for this light.
+ * @param {Placeable} placeableAmbientLight
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForLight = function (placeableAmbientLight) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerLightIntegration")) {
     return true;
@@ -325,6 +403,11 @@ export const checkTaggerForAmrsreachForLight = function (placeableAmbientLight) 
   }
 };
 
+/**
+ * Check the configured tag filter for this sound.
+ * @param {Placeable} placeableAmbientSound
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForSound = function (placeableAmbientSound) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerSoundIntegration")) {
     return true;
@@ -338,6 +421,11 @@ export const checkTaggerForAmrsreachForSound = function (placeableAmbientSound) 
   }
 };
 
+/**
+ * Check the configured tag filter for this drawing.
+ * @param {Placeable} placeableDrawing
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForDrawing = function (placeableDrawing) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerDrawingIntegration")) {
     return true;
@@ -351,6 +439,11 @@ export const checkTaggerForAmrsreachForDrawing = function (placeableDrawing) {
   }
 };
 
+/**
+ * Check the configured tag filter for this tile.
+ * @param {Placeable} placeableTile
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForTile = function (placeableTile) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerTileIntegration")) {
     return true;
@@ -364,6 +457,11 @@ export const checkTaggerForAmrsreachForTile = function (placeableTile) {
   }
 };
 
+/**
+ * Check the configured tag filter for this wall.
+ * @param {Placeable} placeableWall
+ * @returns {boolean}
+ */
 export const checkTaggerForAmrsreachForWall = function (placeableWall) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTaggerWallIntegration")) {
     return true;
@@ -377,6 +475,11 @@ export const checkTaggerForAmrsreachForWall = function (placeableWall) {
   }
 };
 
+/**
+ * Read the mouse position in canvas coordinates.
+ * @param {{app: {renderer: {plugins: {interaction: {pointer: {getLocalPosition(stage: unknown): Point}}}}, stage: unknown}}} canvas
+ * @returns {Point}
+ */
 export const getMousePosition = function (canvas) {
   const position = canvas.app?.renderer.plugins.interaction.pointer.getLocalPosition(canvas.app.stage);
   return {
@@ -387,6 +490,12 @@ export const getMousePosition = function (canvas) {
 
 // ====================================================================================================
 
+/**
+ * Find the placeables whose bounds contain a canvas point.
+ * @param {Placeable[]} placeables
+ * @param {Point} position
+ * @returns {Placeable[]}
+ */
 export const getPlaceablesAt = function (placeables, position) {
   if (!placeables) {
     return [];
@@ -394,6 +503,12 @@ export const getPlaceablesAt = function (placeables, position) {
   return placeables.filter((placeable) => placeableContains(placeable, position));
 };
 
+/**
+ * Check whether a canvas point lies within a placeable.
+ * @param {Placeable} placeable
+ * @param {Point} position
+ * @returns {boolean}
+ */
 function placeableContains(placeable, position) {
   const center = placeable.document?.documentName === "Token" ? getTokenCenter(placeable) : getCenter(placeable);
   const x = center.x;
@@ -404,6 +519,11 @@ function placeableContains(placeable, position) {
   return Number.between(position.x, x, x + w) && Number.between(position.y, y, y + h);
 }
 
+/**
+ * Collect the position, extent and identity used by legacy reach checks.
+ * @param {DoorControl} placeable
+ * @returns {ReachSnapshot}
+ */
 export const getPlaceableDoorCenter = function (placeable) {
   const x = getPlaceableX(placeable);
   const y = getPlaceableY(placeable);
@@ -429,6 +549,11 @@ export const getPlaceableDoorCenter = function (placeable) {
   };
 };
 
+/**
+ * Collect the position, extent and identity used by legacy reach checks.
+ * @param {ReachTarget} placeable
+ * @returns {ReachSnapshot}
+ */
 export const getPlaceableCenter = function (placeable) {
   // const x = getPlaceableX(placeable);
   // const y = getPlaceableY(placeable);
@@ -459,6 +584,11 @@ export const getPlaceableCenter = function (placeable) {
   };
 };
 
+/**
+ * Read the rendered coordinate or dimension with a document fallback.
+ * @param {ReachTarget} placeable
+ * @returns {number}
+ */
 const getPlaceableWidth = function (placeable) {
   let w = placeable.w || placeable.width;
   if (placeable?.object) {
@@ -467,6 +597,11 @@ const getPlaceableWidth = function (placeable) {
   return w;
 };
 
+/**
+ * Read the rendered coordinate or dimension with a document fallback.
+ * @param {ReachTarget} placeable
+ * @returns {number}
+ */
 const getPlaceableHeight = function (placeable) {
   let h = placeable.h || placeable.height;
   if (placeable?.object) {
@@ -475,6 +610,11 @@ const getPlaceableHeight = function (placeable) {
   return h;
 };
 
+/**
+ * Read the rendered coordinate or dimension with a document fallback.
+ * @param {ReachTarget} placeable
+ * @returns {number}
+ */
 const getPlaceableX = function (placeable) {
   let x = placeable._validPosition?.x || placeable.x || placeable?.x;
   if (placeable?.object) {
@@ -483,6 +623,11 @@ const getPlaceableX = function (placeable) {
   return x;
 };
 
+/**
+ * Read the rendered coordinate or dimension with a document fallback.
+ * @param {ReachTarget} placeable
+ * @returns {number}
+ */
 const getPlaceableY = function (placeable) {
   let y = placeable._validPosition?.y || placeable?.y;
   if (placeable?.object) {
@@ -493,9 +638,21 @@ const getPlaceableY = function (placeable) {
 
 // ============================================================================================
 
+/**
+ * Measure two three-dimensional positions in scene units.
+ * @param {Point3} a
+ * @param {Point3} b
+ * @returns {number}
+ */
 function distance_between(a, b) {
   //return Math.max(new Ray(a, b).distance, new Ray(b, a).distance);
   // Is this better ?
+  /**
+   * Measure two three-dimensional positions in scene units.
+   * @param {Point3} p1
+   * @param {Point3} p2
+   * @returns {number}
+   */
   function _euclideanCalculation(p1, p2) {
     const unitsToPixel = canvas.dimensions.size / canvas.dimensions.distance;
     const d = Math.sqrt(Math.pow(p2.x - p1.x, 2) + Math.pow(p2.y - p1.y, 2) + Math.pow(p2.z - p1.z, 2)) / unitsToPixel;
@@ -510,11 +667,23 @@ function distance_between(a, b) {
   return distance;
 }
 
+/**
+ * Measure a token against a placeable snapshot using this legacy distance convention.
+ * @param {ReachToken} token
+ * @param {ReachSnapshot} armsReachData
+ * @returns {number}
+ */
 function _grids_between_token_and_placeable(token, armsReachData) {
   //   return Math.floor(_distance_between_token_rect(token, armsReachData) / canvas.grid?.size) + 1;
   return _distance_between_token_rect(token, armsReachData);
 }
 
+/**
+ * Measure a token against a placeable snapshot using this legacy distance convention.
+ * @param {ReachToken} token
+ * @param {ReachSnapshot} armsReachData
+ * @returns {number}
+ */
 function _units_between_token_and_placeable(token, armsReachData) {
   let dist = _distance_between_token_rect(token, armsReachData);
   const unitSize = canvas.dimensions?.distance || 5;
@@ -561,6 +730,13 @@ function _units_between_token_and_placeable(token, armsReachData) {
 
 // ================================================
 
+/**
+ * Measure two placeables in scene units or grid intervals.
+ * @param {Placeable} placeableObjectSource
+ * @param {Placeable} placeableObjectTarget
+ * @param {boolean} useGrids
+ * @returns {number}
+ */
 export const globalInteractionDistanceUniversal = function (placeableObjectSource, placeableObjectTarget, useGrids) {
   const placeableSourceArmsReachData = getPlaceableCenter(placeableObjectSource);
   placeableSourceArmsReachData.documentName = placeableObjectSource.document.documentName;
@@ -576,16 +752,34 @@ export const globalInteractionDistanceUniversal = function (placeableObjectSourc
   }
 };
 
+/**
+ * Measure separation between the two legacy footprint snapshots.
+ * @param {ReachSnapshot} aArmsReachData
+ * @param {ReachSnapshot} bArmsReachData
+ * @returns {number}
+ */
 function _grids_between_placeable_and_placeable(aArmsReachData, bArmsReachData) {
   // TODO not sure about this....
   return Math.floor(_distance_between_placeable_rect(aArmsReachData, bArmsReachData) / canvas.grid?.size) + 1;
 }
 
+/**
+ * Measure a token against a placeable snapshot using this legacy distance convention.
+ * @param {ReachToken} token
+ * @param {ReachSnapshot} armsReachData
+ * @returns {number}
+ */
 function _distance_between_token_rect(token, armsReachData) {
   const armsReachDataBaseFromToken = getPlaceableCenter(token);
   return _distance_between_placeable_rect(armsReachDataBaseFromToken, armsReachData);
 }
 
+/**
+ * Measure separation between the two legacy footprint snapshots.
+ * @param {ReachSnapshot} p1ArmsReachData
+ * @param {ReachSnapshot} p2ArmsReachData
+ * @returns {number}
+ */
 function _distance_between_placeable_rect(p1ArmsReachData, p2ArmsReachData) {
   const x1 = p1ArmsReachData.x;
   const y1 = p1ArmsReachData.y;
@@ -625,6 +819,12 @@ function _distance_between_placeable_rect(p1ArmsReachData, p2ArmsReachData) {
   return 0;
 }
 
+/**
+ * Measure separation between the two legacy footprint snapshots.
+ * @param {ReachSnapshot} aArmsReachData
+ * @param {ReachSnapshot} bArmsReachData
+ * @returns {number}
+ */
 function _units_between_placeable_and_placeable(aArmsReachData, bArmsReachData) {
   // const range = sourceToken.vision.radius;
   // if (range === 0) return false;
@@ -641,11 +841,23 @@ function _units_between_placeable_and_placeable(aArmsReachData, bArmsReachData) 
   return dist;
 }
 
+/**
+ * Measure a token against a placeable snapshot using this legacy distance convention.
+ * @param {ReachToken} token
+ * @param {ReachSnapshot} placeableObjectTargetArmsReachData
+ * @returns {number}
+ */
 function _getUnitTokenDist(token, placeableObjectTargetArmsReachData) {
   const armsReachDataBaseFromToken = getPlaceableCenter(token);
   return _getUnitTokenDistUniversal(armsReachDataBaseFromToken, placeableObjectTargetArmsReachData);
 }
 
+/**
+ * Measure separation between the two legacy footprint snapshots.
+ * @param {ReachSnapshot} aArmsReachData
+ * @param {ReachSnapshot} bArmsReachData
+ * @returns {number}
+ */
 function _getUnitTokenDistUniversal(aArmsReachData, bArmsReachData) {
   const unitsToPixel = canvas.dimensions?.size / canvas.dimensions?.distance;
   const x1 = aArmsReachData.centerX;

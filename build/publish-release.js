@@ -1,3 +1,10 @@
+/**
+ * Publish prepared assets and validate draft ownership.
+ * @module
+ */
+
+/** @import { LocalAsset, ReleaseClient, ReleaseRequest, RemoteAsset, RemoteRelease } from "./types.js" */
+
 import fs from "node:fs";
 import path from "node:path";
 import { createHash } from "node:crypto";
@@ -9,6 +16,13 @@ import { renderChangelogSection, renderInstallationSection, updateReleaseBody } 
 const COMMIT_PATTERN = /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/iu;
 const ASSET_NAMES = ["module.json", "module.zip"];
 
+/**
+ * Validate a semantic version, release channel and immutable source commit.
+ * @param {string} version
+ * @param {string} channel
+ * @param {string} commit
+ * @returns {ReleaseRequest}
+ */
 export function normalizeReleaseRequest(version, channel, commit) {
   if (!["stable", "prerelease"].includes(channel)) {
     throw new Error("Release channel must be stable or prerelease.");
@@ -28,13 +42,30 @@ export function normalizeReleaseRequest(version, channel, commit) {
   return { version: parsed.version, tag: parsed.version, channel, commit: commit.toLowerCase(), prerelease };
 }
 
+/**
+ * Encode the ownership marker used to recognize an existing draft.
+ * @param {Pick<ReleaseRequest, "tag" | "channel" | "commit">} options
+ * @returns {string}
+ */
 export function publicationMarker({ tag, channel, commit }) {
   return `<!-- foundry-module-template:publication ${tag} ${channel} ${commit} -->`;
 }
 
+/**
+ * Create the authenticated publication client with an injectable fetch implementation.
+ * @param {string} token
+ * @param {typeof fetch} [fetchImplementation]
+ */
 export function createGitHubApi(token, fetchImplementation = fetch) {
   if (typeof token !== "string" || !token.trim()) throw new Error("GH_TOKEN is required to publish a release.");
   return {
+    /**
+     * Issue a request to the release API or upload host.
+     * @param {string} method
+     * @param {string} resource
+     * @param {{json?: unknown, body?: Buffer, contentType?: string, upload?: boolean}} [options]
+     * @returns {Promise<import("../src/scripts/types.js").JsonValue>}
+     */
     async request(method, resource, { json, body, contentType, upload = false } = {}) {
       if (!resource.startsWith("/repos/") || resource.includes("#")) {
         throw new Error("GitHub requests must use repository API paths.");
@@ -63,6 +94,11 @@ export function createGitHubApi(token, fetchImplementation = fetch) {
   };
 }
 
+/**
+ * Read a resource, treating a missing response as absent.
+ * @param {ReleaseClient} api
+ * @param {string} resource
+ */
 async function optionalGet(api, resource) {
   try {
     return await api.request("GET", resource);
@@ -72,6 +108,11 @@ async function optionalGet(api, resource) {
   }
 }
 
+/**
+ * Read all pages of a collection from the release API.
+ * @param {ReleaseClient} api
+ * @param {string} resource
+ */
 async function listAll(api, resource) {
   const items = [];
   for (let page = 1; page <= 100; page += 1) {
@@ -83,6 +124,12 @@ async function listAll(api, resource) {
   throw new Error("GitHub collection exceeds the supported pagination limit.");
 }
 
+/**
+ * Resolve a release tag to its source commit.
+ * @param {ReleaseClient} api
+ * @param {string} base
+ * @param {string} tag
+ */
 async function tagCommit(api, base, tag) {
   const reference = await optionalGet(api, `${base}/git/ref/tags/${encodeURIComponent(tag)}`);
   if (!reference) return null;
@@ -100,12 +147,24 @@ async function tagCommit(api, base, tag) {
   throw new Error("The annotated release tag has too many nested tag objects.");
 }
 
+/**
+ * Reject a tag that points at a different source commit.
+ * @param {string} actual
+ * @param {ReleaseRequest} request
+ * @returns {void}
+ */
 function assertMatchingCommit(actual, request) {
   if (actual !== request.commit) {
     throw new Error(`Tag ${request.tag} points to a different commit. Existing tags are never moved.`);
   }
 }
 
+/**
+ * Require the release draft to match the selected source and channel.
+ * @param {RemoteRelease} release
+ * @param {ReleaseRequest} request
+ * @returns {void}
+ */
 function assertOwnedDraft(release, request) {
   if (!release.draft) throw new Error("The release is already published; published releases are never replaced.");
   if (
@@ -120,6 +179,12 @@ function assertOwnedDraft(release, request) {
   }
 }
 
+/**
+ * Order two stable semantic versions.
+ * @param {string} left
+ * @param {string} right
+ * @returns {number}
+ */
 function compareStableVersions(left, right) {
   const a = parseReleaseTag(left).version.split("+")[0];
   // Interpret historical tags for comparison without allowing prefixes on new releases.
@@ -134,6 +199,13 @@ function compareStableVersions(left, right) {
   return 0;
 }
 
+/**
+ * Protect the stable update feed from older versions.
+ * @param {ReleaseClient} api
+ * @param {string} base
+ * @param {ReleaseRequest} request
+ * @returns {Promise<void>}
+ */
 async function assertStablePromotion(api, base, request) {
   if (request.prerelease) return;
   const latest = await optionalGet(api, `${base}/releases/latest`);
@@ -144,6 +216,13 @@ async function assertStablePromotion(api, base, request) {
   }
 }
 
+/**
+ * Compare an uploaded asset with the prepared local file.
+ * @param {RemoteAsset} asset
+ * @param {LocalAsset} file
+ * @param {{requireDigest?: boolean}} [options]
+ * @returns {boolean}
+ */
 function assetMatches(asset, file, { requireDigest = false } = {}) {
   return (
     asset.name === file.name &&
@@ -153,6 +232,11 @@ function assetMatches(asset, file, { requireDigest = false } = {}) {
   );
 }
 
+/**
+ * Validate the exact set of release asset names.
+ * @param {RemoteAsset[]} assets
+ * @returns {void}
+ */
 function assertExpectedAssets(assets) {
   const names = new Set();
   for (const asset of assets) {
@@ -168,6 +252,12 @@ function assertExpectedAssets(assets) {
   }
 }
 
+/**
+ * Validate the assets and prepare their upload metadata.
+ * @param {string} artifactDirectory
+ * @param {ReleaseRequest} request
+ * @param {string} repository
+ */
 function loadArtifacts(artifactDirectory, request, repository) {
   const directory = path.resolve(artifactDirectory);
   const info = fs.lstatSync(directory);
@@ -197,6 +287,11 @@ function loadArtifacts(artifactDirectory, request, repository) {
   };
 }
 
+/**
+ * Verify the source and assets, then resume or publish the owned draft.
+ * @param {{version: string, channel: string, commit: string, repository: string, draftOnly?: boolean, projectRoot?: string, artifactDirectory?: string, api?: ReleaseClient}} options
+ * @returns {Promise<ReleaseRequest & {draft: boolean, releaseId: number, url: string, assets: {name: string, size: number, digest?: string}[]}>}
+ */
 export async function publishRelease({
   version,
   channel,
@@ -296,6 +391,9 @@ export async function publishRelease({
   };
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({
     options: {

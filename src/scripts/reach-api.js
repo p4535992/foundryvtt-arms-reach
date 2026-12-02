@@ -1,3 +1,10 @@
+/**
+ * Local and universal reach checks available to macros.
+ * @module
+ */
+
+/** @import { ReachDocument, ReachScene, ReachTarget, ReachToken } from "./types.js" */
+
 import { DoorsReach } from "./DoorsReach.js";
 import { DrawingsReach } from "./DrawingsReach.js";
 import { LightsReach } from "./LightsReach.js";
@@ -24,7 +31,13 @@ const reachByType = {
   Stairway: ["stairways", StairwaysReach],
 };
 
+/** Local macro queries. ID and name lookups operate on the viewed scene. */
 const API = {
+  /**
+   * Asynchronous positional adapter for isReachable.
+   * @param {[token: ReachToken, target: ReachTarget, maxDistance?: number, useGrid?: boolean, userId?: string]} inAttributes - Positional arguments in the same order as the synchronous method.
+   * @returns {Promise<boolean>}
+   */
   async isReachableArr(...inAttributes) {
     if (!Array.isArray(inAttributes)) {
       throw Logger.error("isReachable | inAttributes must be of type array");
@@ -34,6 +47,11 @@ const API = {
     return result;
   },
 
+  /**
+   * Asynchronous positional adapter for isReachableByTag.
+   * @param {[token: ReachToken, target: string, maxDistance?: number, useGrid?: boolean, userId?: string]} inAttributes - Positional arguments in the same order as the synchronous method.
+   * @returns {Promise<boolean>}
+   */
   async isReachableByTagArr(...inAttributes) {
     if (!Array.isArray(inAttributes)) {
       throw Logger.error("isReachableByTag | inAttributes must be of type array");
@@ -43,6 +61,11 @@ const API = {
     return result;
   },
 
+  /**
+   * Asynchronous positional adapter for isReachableById.
+   * @param {[token: ReachToken, target: string, maxDistance?: number, useGrid?: boolean, userId?: string]} inAttributes - Positional arguments in the same order as the synchronous method.
+   * @returns {Promise<boolean>}
+   */
   async isReachableByIdArr(...inAttributes) {
     if (!Array.isArray(inAttributes)) {
       throw Logger.error("isReachableById | inAttributes must be of type array");
@@ -52,6 +75,11 @@ const API = {
     return result;
   },
 
+  /**
+   * Asynchronous positional adapter for isReachableByIdOrName.
+   * @param {[token: ReachToken, target: string, maxDistance?: number, useGrid?: boolean, userId?: string]} inAttributes - Positional arguments in the same order as the synchronous method.
+   * @returns {Promise<boolean>}
+   */
   async isReachableByIdOrNameArr(...inAttributes) {
     if (!Array.isArray(inAttributes)) {
       throw Logger.error("isReachableByIdOrName | inAttributes must be of type array");
@@ -61,6 +89,15 @@ const API = {
     return result;
   },
 
+  /**
+   * Use the first case-insensitive match from the tag integration and apply its type-specific reach rules.
+   * @param {ReachToken} token - Rendered source token whose reach is being evaluated.
+   * @param {string} tag - Tag used to select the first matching placeable.
+   * @param {number} [maxDistance] - Positive range override. A positive target flag takes precedence. Zero uses the configured range.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - ID of the user whose selection and GM settings apply. Defaults to the current user.
+   * @returns {boolean}
+   */
   isReachableByTag(token, tag, maxDistance = 0, useGrid = false, userId = undefined) {
     if (!game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active) {
       Logger.warn(
@@ -77,6 +114,15 @@ const API = {
     }
   },
 
+  /**
+   * Look up the embedded document by its exact ID and apply its type-specific reach rules.
+   * @param {ReachToken} token - Rendered source token whose reach is being evaluated.
+   * @param {string} placeableObjectId - Exact embedded document ID on the viewed scene.
+   * @param {number} [maxDistance] - Positive range override. A positive target flag takes precedence. Zero uses the configured range.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - ID of the user whose selection and GM settings apply. Defaults to the current user.
+   * @returns {boolean}
+   */
   isReachableById(token, placeableObjectId, maxDistance = 0, useGrid = false, userId = undefined) {
     // const sceneId = canvas.scene?.id;
     const objects = this._getObjectsFromScene(canvas.scene);
@@ -91,6 +137,15 @@ const API = {
     return this.isReachable(token, object, maxDistance, useGrid, userId);
   },
 
+  /**
+   * Look up the first matching ID, name, label, text or journal entry and apply its type-specific reach rules.
+   * @param {ReachToken} token - Rendered source token whose reach is being evaluated.
+   * @param {string} placeableObjectIdOrName - ID, name, label, text or journal entry ID, matched case-insensitively.
+   * @param {number} [maxDistance] - Positive range override. A positive target flag takes precedence. Zero uses the configured range.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - ID of the user whose selection and GM settings apply. Defaults to the current user.
+   * @returns {boolean}
+   */
   isReachableByIdOrName(token, placeableObjectIdOrName, maxDistance = 0, useGrid = false, userId = undefined) {
     // const sceneId = canvas.scene?.id;
     const objects = this._getObjectsFromScene(canvas.scene);
@@ -105,6 +160,15 @@ const API = {
     return this.isReachable(token, object, maxDistance, useGrid, userId);
   },
 
+  /**
+   * Evaluate a target on the viewed scene with the range and GM rules of its type.
+   * @param {ReachToken} token - Rendered source token whose reach is being evaluated.
+   * @param {ReachTarget} placeableObject - Target document, rendered placeable or door control on the viewed scene.
+   * @param {number} [maxDistance] - Positive range override. A positive target flag takes precedence. Zero uses the configured range.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - ID of the user whose selection and GM settings apply. Defaults to the current user.
+   * @returns {boolean}
+   */
   isReachable(token, placeableObject, maxDistance = 0, useGrid = false, userId = undefined) {
     const doc = DistanceTools.documentof(placeableObject);
     if (!doc || (doc.parent?.id && doc.parent.id !== canvas.scene?.id)) return false;
@@ -119,6 +183,15 @@ const API = {
     return Boolean(target && reach.globalInteractionDistance(token, target, maxDistance, useGrid, userId));
   },
 
+  /**
+   * Use the first case-insensitive match from the tag integration and measure the supplied range.
+   * @param {ReachTarget} placeableObjectSource - Scene document or rendered placeable from which to measure.
+   * @param {string} tag - Tag used to select the first matching placeable.
+   * @param {number} [maxDistance] - Maximum distance to allow, including zero for contact in scene units.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - Accepted for compatibility with the type-specific methods.
+   * @returns {boolean}
+   */
   isReachableByTagUniversal(placeableObjectSource, tag, maxDistance = 0, useGrid = false, userId = undefined) {
     if (!game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active) {
       Logger.warn(
@@ -135,6 +208,15 @@ const API = {
     }
   },
 
+  /**
+   * Look up the embedded document by its exact ID and measure the supplied range.
+   * @param {ReachTarget} placeableObjectSource - Scene document or rendered placeable from which to measure.
+   * @param {string} placeableObjectId - Exact embedded document ID on the viewed scene.
+   * @param {number} [maxDistance] - Maximum distance to allow, including zero for contact in scene units.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - Accepted for compatibility with the type-specific methods.
+   * @returns {boolean}
+   */
   isReachableByIdUniversal(
     placeableObjectSource,
     placeableObjectId,
@@ -155,6 +237,15 @@ const API = {
     return this.isReachableUniversal(placeableObjectSource, object, maxDistance, useGrid, userId);
   },
 
+  /**
+   * Look up the first matching ID, name, label, text or journal entry and measure the supplied range.
+   * @param {ReachTarget} placeableObjectSource - Scene document or rendered placeable from which to measure.
+   * @param {string} placeableObjectIdOrName - ID, name, label, text or journal entry ID, matched case-insensitively.
+   * @param {number} [maxDistance] - Maximum distance to allow, including zero for contact in scene units.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [userId] - Accepted for compatibility with the type-specific methods.
+   * @returns {boolean}
+   */
   isReachableByIdOrNameUniversal(
     placeableObjectSource,
     placeableObjectIdOrName,
@@ -175,6 +266,15 @@ const API = {
     return this.isReachableUniversal(placeableObjectSource, object, maxDistance, useGrid, userId);
   },
 
+  /**
+   * Compare the closest points of two scene objects against the caller's range.
+   * @param {ReachTarget} placeableObjectSource - Scene document or rendered placeable from which to measure.
+   * @param {ReachTarget} placeableObjectTarget - Scene document or rendered placeable at the other end of the measurement.
+   * @param {number} [maxDistance] - Maximum distance to allow, including zero for contact in scene units.
+   * @param {boolean} [useGrid] - Use grid counts when true and scene distance units when false.
+   * @param {string} [_userId] - Accepted for compatibility with the type-specific methods.
+   * @returns {boolean}
+   */
   isReachableUniversal(
     placeableObjectSource,
     placeableObjectTarget,
@@ -216,12 +316,23 @@ const API = {
   // UTILITY
   // ==========================================
 
+  /**
+   * Enumerate the scene collections searched by ID and name.
+   * @param {ReachScene} scene - Scene whose embedded documents are searched.
+   * @returns {ReachDocument[]}
+   */
   _getObjectsFromScene(scene) {
     return ["tokens", "lights", "sounds", "templates", "tiles", "walls", "drawings", "notes", "stairways"].flatMap(
       (key) => Array.from(scene?.[key] ?? []),
     );
   },
 
+  /**
+   * Find the first match in ID, name, label, text and journal-entry order.
+   * @param {ReachDocument[]} placeables - Documents in the order to search.
+   * @param {string} IdOrName - Case-insensitive value to match.
+   * @returns {ReachDocument | undefined}
+   */
   _retrieveFromIdOrName(placeables, IdOrName) {
     if (typeof IdOrName !== "string" || !IdOrName) return undefined;
     const expected = IdOrName.toLowerCase();

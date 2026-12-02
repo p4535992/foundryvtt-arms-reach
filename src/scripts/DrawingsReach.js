@@ -1,10 +1,27 @@
+/**
+ * Apply reach rules to drawings.
+ * @module
+ */
+
+/** @import { Placeable, ReachToken } from "./types.js" */
+
 import { checkElevation, getCharacterName, isRealNumber } from "./lib/lib.js";
 import { getReachContext, getFirstPlayerToken, interactionFailNotification } from "./ArmsReachHelper.js";
 import CONSTANTS from "./constants.js";
 import Logger from "./lib/Logger.js";
 import DistanceTools from "./lib/DistanceTools.js";
 
+/** Reach policy for drawings. */
 export const DrawingsReach = {
+  /**
+   * Apply the configured drawings range, object override and GM selection rules.
+   * @param {ReachToken | null} selectedToken
+   * @param {Placeable} targetPlaceableObject
+   * @param {number} [maxDistance]
+   * @param {boolean} [useGrid]
+   * @param {string} [userId]
+   * @returns {boolean}
+   */
   globalInteractionDistance: function (
     selectedToken,
     targetPlaceableObject,

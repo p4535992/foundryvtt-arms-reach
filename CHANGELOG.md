@@ -4,6 +4,8 @@
 
 ### Added
 
+- Add typed JSDoc across the JavaScript sources, generated TypeScript declarations, and a searchable TypeDoc developer reference.
+
 - Document local reach checks, native socket queries and the macro compatibility API in [the API reference](wiki/api.md).
 
 ### Fixed

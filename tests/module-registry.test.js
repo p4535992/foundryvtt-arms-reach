@@ -1,9 +1,16 @@
+/**
+ * Verify the runtime API alias and serialized manifest flag.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { MODULE_ID } from "../src/scripts/constants.js";
 import { registerModuleApi, registerModuleSocket } from "../src/scripts/module-registry.js";
 
-/** Model the documented distinction between a prepared field and its persisted source. */
+/**
+ * Model the manifest serialization behavior exercised by the registry tests.
+ */
 class ModuleRecord {
   constructor(flag = false) {
     this._source = Object.seal({ id: MODULE_ID, socket: flag });
@@ -19,6 +26,11 @@ class ModuleRecord {
   }
 }
 
+/**
+ * Install a test module record for the duration of a test.
+ * @param {import("node:test").TestContext} t
+ * @param {ModuleRecord} [module]
+ */
 function installModule(t, module = new ModuleRecord()) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, "game");
   Object.defineProperty(globalThis, "game", {

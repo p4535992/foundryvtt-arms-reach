@@ -1,13 +1,31 @@
+/**
+ * Register interaction ranges, options and keybindings.
+ * @module
+ */
+
 import { DoorsReach } from "./DoorsReach.js";
 import CONSTANTS from "./constants.js";
 
+/**
+ * Register world reach settings for each interaction and placeable type.
+ * @returns {void}
+ */
 export const registerReachSettings = function () {
   game.settings.registerMenu(CONSTANTS.MODULE_ID, "resetAllSettings", {
     name: `${CONSTANTS.MODULE_ID}.setting.reset.name`,
     hint: `${CONSTANTS.MODULE_ID}.setting.reset.hint`,
     icon: "fas fa-coins",
     type: class ResetSettingsDialog extends foundry.applications.api.ApplicationV2 {
+      /**
+       * Ask the GM before resetting the saved module settings.
+       * @returns {Promise<this>}
+       */
       async render() {
+        /**
+         * Qualify a reach setting's localization key.
+         * @param {string} part
+         * @returns {string}
+         */
         const key = (part) => game.i18n.localize(`${CONSTANTS.MODULE_ID}.dialogs.resetsettings.${part}`);
         const confirmed = await foundry.applications.api.DialogV2.confirm({
           window: { title: key("title") },
@@ -460,6 +478,10 @@ export const registerReachSettings = function () {
   // ===================================================================
 };
 
+/**
+ * Register keyboard access to the nearest reachable door.
+ * @returns {void}
+ */
 export const registerKeyBindings = function () {
   game.keybindings.register(CONSTANTS.MODULE_ID, "openClosestDoor", {
     name: `${CONSTANTS.MODULE_ID}.keybinding.openClosestDoor.name`,
@@ -468,6 +490,10 @@ export const registerKeyBindings = function () {
     editable: [{ key: "KeyE" }],
     // Ctrl + E
     // editable: [{ key: "KeyE", modifiers: [KeyboardManager.MODIFIER_KEYS.CONTROL] }],
+    /**
+     * Handle the nearest-door keybinding on the active canvas.
+     * @returns {boolean}
+     */
     onDown: () => {
       if (
         !game.settings.get(CONSTANTS.MODULE_ID, "enableArmsReach") ||

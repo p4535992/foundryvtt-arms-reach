@@ -1,3 +1,8 @@
+/**
+ * Exercise validation and renaming of module identity.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -6,6 +11,11 @@ import { runBuild } from "../build/build.js";
 import { PROJECT_ROOT } from "../build/config.js";
 import { renderLanguageSource, validateProjectIdentity } from "../build/identity.js";
 
+/**
+ * Create the isolated state shared by this suite.
+ * @param {import("node:test").TestContext} t
+ * @param {{constants?: Record<string, unknown>, packageJson?: Record<string, unknown>}} [options]
+ */
 async function fixture(t, { constants = {}, packageJson = {} } = {}) {
   const parent = path.join(PROJECT_ROOT, ".test-tmp");
   await fs.mkdir(parent, { recursive: true });
@@ -102,6 +112,11 @@ test("the actual runtime builds for a new identity after changing only the three
   const sourceRoot = path.join(PROJECT_ROOT, "src");
   const copiedSource = path.join(projectRoot, "src");
 
+  /**
+   * Read fixture files recursively for comparison.
+   * @param {string} directory
+   * @param {string} [prefix]
+   */
   async function readTree(directory, prefix = "") {
     const files = new Map();
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {

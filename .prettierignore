@@ -2,6 +2,7 @@
 node_modules/
 package-lock.json
 dist/
+.generated/
 artifacts/
 .release-stage/
 .vite-cache/

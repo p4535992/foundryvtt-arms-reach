@@ -1,10 +1,21 @@
+/**
+ * Exercise positional handlers and compatibility broadcasts.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ModuleSocket } from "../src/scripts/socket/module-socket.js";
 import { SocketlibProxy } from "../src/scripts/socket/socketlib-proxy.js";
 
+/**
+ * Yield to the event loop so detached broadcasts can settle.
+ */
 const nextTurn = () => new Promise((resolve) => setImmediate(resolve));
 
+/**
+ * Expose explicit completion controls for a pending test operation.
+ */
 function deferred() {
   let resolve;
   let reject;
@@ -15,6 +26,10 @@ function deferred() {
   return { promise, resolve, reject };
 }
 
+/**
+ * Create the isolated state shared by this suite.
+ * @param {{onError?: (error: unknown, context: object) => void}} [options]
+ */
 function fixture({ onError } = {}) {
   const queries = {};
   const calls = [];

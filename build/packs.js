@@ -1,9 +1,20 @@
+/**
+ * Compile and extract declared compendiums.
+ * @module
+ */
+
+/** @import { PackOperation } from "./types.js" */
+
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
 import { PROJECT_ROOT, getModuleDirectory, isMain, readManifest, reportError } from "./config.js";
 import { prepareModuleDirectory } from "./clean.js";
 
+/**
+ * Resolve declared packs to source and output directories.
+ * @param {{projectRoot?: string, outRoot?: string, pack?: string}} [options]
+ */
 export function getPackJobs({ projectRoot = PROJECT_ROOT, outRoot = "dist", pack } = {}) {
   const manifest = readManifest(projectRoot);
   const seen = new Set();
@@ -30,6 +41,11 @@ export function getPackJobs({ projectRoot = PROJECT_ROOT, outRoot = "dist", pack
   return selected;
 }
 
+/**
+ * Compile or extract the selected packs using the local Foundry CLI.
+ * @param {{action?: "pack" | "unpack", projectRoot?: string, outRoot?: string, pack?: string, force?: boolean, cli?: {compilePack: PackOperation, extractPack: PackOperation}}} [options]
+ * @returns {Promise<void>}
+ */
 export async function runPacks({
   action = "pack",
   projectRoot = PROJECT_ROOT,
@@ -78,6 +94,9 @@ export async function runPacks({
   }
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,

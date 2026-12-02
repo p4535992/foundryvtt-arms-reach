@@ -1,19 +1,53 @@
+/**
+ * Adapt positional socket calls to the native query transport.
+ * @module
+ */
+
+/** @import { BroadcastContext, CompatHandler, CompatRegistration, JsonPayload, JsonValue, QueryContext, QueryGame, QueryUser, UserResults } from "../types.js" */
+
 import { logger } from "../logger.js";
 
+/**
+ * Permit only a GM caller by default.
+ * @param {QueryUser} user
+ * @returns {boolean}
+ */
 const allowGM = (user) => user.isGM === true;
+/**
+ * Report an asynchronous compatibility broadcast failure.
+ * @param {unknown} error
+ * @param {BroadcastContext} context
+ * @returns {void}
+ */
 const reportBroadcastError = (error, context) =>
   logger.error(`Socket compatibility ${context.method} failed`, context, error);
 
+/**
+ * Require a nonempty compatibility action name.
+ * @param {string} name
+ * @returns {void}
+ */
 function validateName(name) {
   if (typeof name !== "string" || !name.length) throw new TypeError("Socket proxy names must be nonempty strings.");
 }
 
+/**
+ * Encode the compatibility name as a native action key.
+ * @param {string} name
+ * @returns {string}
+ */
 function nativeAction(name) {
   if (/^[A-Za-z][A-Za-z0-9_-]*$/u.test(name)) return `compat-${name}`;
   // A disjoint prefix and code-point delimiters keep legacy names unambiguous.
   return `compat_${Array.from(name, (character) => character.codePointAt(0).toString(16)).join("-")}`;
 }
 
+/**
+ * Extract a validated argument or result array from an envelope.
+ * @param {JsonPayload} envelope
+ * @param {string} key
+ * @returns {JsonValue[]}
+ */
 function readEnvelope(envelope, key) {
   if (
     !envelope ||
@@ -28,19 +62,31 @@ function readEnvelope(envelope, key) {
   return envelope[key];
 }
 
+/**
+ * Unwrap a compatibility result, preserving undefined.
+ * @param {JsonPayload} envelope
+ * @returns {JsonValue | undefined}
+ */
 function readResult(envelope) {
   const result = readEnvelope(envelope, "result");
   if (result.length > 1) throw new TypeError("Invalid socket proxy result envelope.");
   return result[0];
 }
 
-/** Socketlib-style instance methods over ModuleSocket, without a second transport. */
+/**
+ * Expose positional socket methods over the native Foundry transport.
+ */
 export class SocketlibProxy {
   #socket;
   #getGame;
   #onError;
   #registrations = new Map();
 
+  /**
+   * Bind the adapter to its transport and broadcast failure reporter.
+   * @param {import("./module-socket.js").ModuleSocket} socket
+   * @param {{getGame?: () => QueryGame, onError?: (error: unknown, context: BroadcastContext) => unknown}} [options]
+   */
   constructor(socket, { getGame = () => globalThis.game, onError = reportBroadcastError } = {}) {
     for (const method of [
       "register",
@@ -62,15 +108,29 @@ export class SocketlibProxy {
     this.#onError = onError;
   }
 
+  /**
+   * Whether the underlying native service is active.
+   * @returns {boolean}
+   */
   get active() {
     return this.#socket.active;
   }
 
+  /**
+   * Name of the underlying transport.
+   * @returns {"foundry"}
+   */
   get provider() {
     return this.#socket.provider;
   }
 
-  /** Register on every client during init. authorize receives (user, ...args). */
+  /**
+   * Register a positional handler and its caller policy on this client.
+   * @param {string} name
+   * @param {CompatHandler} handler
+   * @param {{authorize?: (user: QueryUser, ...args: JsonValue[]) => boolean | Promise<boolean>}} [options]
+   * @returns {void}
+   */
   register(name, handler, { authorize = allowGM } = {}) {
     validateName(name);
     if (typeof handler !== "function" || typeof authorize !== "function") {
@@ -87,6 +147,12 @@ export class SocketlibProxy {
       return;
     }
     const action = nativeAction(name);
+    /**
+     * Invoke a positional handler with a frozen sender context.
+     * @param {JsonPayload} payload
+     * @param {QueryContext} context
+     * @returns {Promise<{result: JsonValue[]}>}
+     */
     const receiver = async (payload, { user }) => {
       const args = readEnvelope(payload, "args");
       const context = Object.freeze({ socketdata: Object.freeze({ userId: user.id }) });
@@ -94,12 +160,22 @@ export class SocketlibProxy {
       return { result: result === undefined ? [] : [result] };
     };
     this.#socket.register(action, receiver, {
+      /**
+       * Check the receiver's policy against unpacked positional arguments.
+       * @param {QueryUser} user
+       * @param {JsonPayload} payload
+       * @returns {boolean | Promise<boolean>}
+       */
       authorize: (user, payload) => authorize(user, ...readEnvelope(payload, "args")),
     });
     this.#registrations.set(name, { name, action, handler, authorize, receiver });
   }
 
-  /** Extension: remove only a registration still owned by this proxy. */
+  /**
+   * Remove one handler still owned by this adapter.
+   * @param {string} name
+   * @returns {boolean}
+   */
   unregister(name) {
     validateName(name);
     const registration = this.#registrations.get(name);
@@ -110,11 +186,19 @@ export class SocketlibProxy {
     return owned;
   }
 
-  /** Extension: release this proxy's registrations without deactivating the native service. */
+  /**
+   * Release the adapter's own registrations.
+   * @returns {void}
+   */
   dispose() {
     for (const name of this.#registrations.keys()) this.unregister(name);
   }
 
+  /**
+   * Find the local registration by its name or original handler reference.
+   * @param {string | CompatHandler} handler
+   * @returns {CompatRegistration}
+   */
   #registration(handler) {
     if (!this.active) throw new Error("Socket proxy service is not active.");
     const registration =
@@ -128,6 +212,10 @@ export class SocketlibProxy {
     return registration;
   }
 
+  /**
+   * Resolve the active local user from Foundry's user collection.
+   * @returns {{game: QueryGame, user: QueryUser}}
+   */
   #world() {
     const game = this.#getGame();
     if (!game?.users || typeof game.users.get !== "function" || typeof game.users.filter !== "function") {
@@ -138,6 +226,12 @@ export class SocketlibProxy {
     return { game, user };
   }
 
+  /**
+   * Await one positional result from a GM, using self when called by a GM.
+   * @param {string | CompatHandler} handler
+   * @param {JsonValue[]} args
+   * @returns {Promise<JsonValue | undefined>}
+   */
   async executeAsGM(handler, ...args) {
     const { action } = this.#registration(handler);
     const { user } = this.#world();
@@ -147,11 +241,24 @@ export class SocketlibProxy {
     return readResult(result);
   }
 
+  /**
+   * Await a positional result from an active user.
+   * @param {string | CompatHandler} handler
+   * @param {string} userId
+   * @param {JsonValue[]} args
+   * @returns {Promise<JsonValue | undefined>}
+   */
   async executeAsUser(handler, userId, ...args) {
     const { action } = this.#registration(handler);
     return readResult(await this.#socket.executeAsUser(action, userId, { args }));
   }
 
+  /**
+   * Forward a detached broadcast error to the configured reporter.
+   * @param {unknown} error
+   * @param {BroadcastContext} context
+   * @returns {void}
+   */
   #report(error, context) {
     void Promise.resolve()
       .then(() => this.#onError(error, Object.freeze(context)))
@@ -165,6 +272,13 @@ export class SocketlibProxy {
       });
   }
 
+  /**
+   * Start a broadcast and observe per-user rejection without delaying the caller.
+   * @param {string} method
+   * @param {CompatRegistration} registration
+   * @param {() => Promise<UserResults<JsonValue>>} dispatch
+   * @returns {void}
+   */
   #broadcast(method, registration, dispatch) {
     const context = { method, action: registration.name };
     let pending;
@@ -184,6 +298,12 @@ export class SocketlibProxy {
       .catch((error) => this.#report(error, context));
   }
 
+  /**
+   * Dispatch to all active GMs. Completion does not await recipient handlers.
+   * @param {string | CompatHandler} handler
+   * @param {JsonValue[]} args
+   * @returns {Promise<void>}
+   */
   async executeForAllGMs(handler, ...args) {
     const registration = this.#registration(handler);
     const { game } = this.#world();
@@ -193,6 +313,12 @@ export class SocketlibProxy {
     );
   }
 
+  /**
+   * Dispatch to active GMs other than the caller.
+   * @param {string | CompatHandler} handler
+   * @param {JsonValue[]} args
+   * @returns {Promise<void>}
+   */
   async executeForOtherGMs(handler, ...args) {
     const registration = this.#registration(handler);
     const { game, user: current } = this.#world();
@@ -202,6 +328,12 @@ export class SocketlibProxy {
     );
   }
 
+  /**
+   * Dispatch to all active world users.
+   * @param {string | CompatHandler} handler
+   * @param {JsonValue[]} args
+   * @returns {Promise<void>}
+   */
   async executeForEveryone(handler, ...args) {
     const registration = this.#registration(handler);
     this.#broadcast("executeForEveryone", registration, () =>
@@ -209,6 +341,12 @@ export class SocketlibProxy {
     );
   }
 
+  /**
+   * Dispatch to all other active users.
+   * @param {string | CompatHandler} handler
+   * @param {JsonValue[]} args
+   * @returns {Promise<void>}
+   */
   async executeForOthers(handler, ...args) {
     const registration = this.#registration(handler);
     this.#broadcast("executeForOthers", registration, () =>
@@ -216,6 +354,13 @@ export class SocketlibProxy {
     );
   }
 
+  /**
+   * Dispatch to the active users selected by ID.
+   * @param {string | CompatHandler} handler
+   * @param {string[]} userIds
+   * @param {JsonValue[]} args
+   * @returns {Promise<void>}
+   */
   async executeForUsers(handler, userIds, ...args) {
     const registration = this.#registration(handler);
     if (!Array.isArray(userIds)) throw new TypeError("Socket proxy recipients must be an array of user ids.");

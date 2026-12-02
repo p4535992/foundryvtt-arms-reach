@@ -1,3 +1,10 @@
+/**
+ * Compare reviewed upstream file hashes.
+ * @module
+ */
+
+/** @import { Baseline } from "./types.js" */
+
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -47,6 +54,11 @@ const ALLOWED_FILES = new Set([
   "vite.config.js",
 ]);
 
+/**
+ * Validate the tracked comparison paths and their Git object IDs.
+ * @param {string} [filename]
+ * @returns {Baseline}
+ */
 export function readUpstreamBaseline(filename = path.join(PROJECT_ROOT, "upstream.json")) {
   const baseline = JSON.parse(fs.readFileSync(filename, "utf8"));
   if (baseline.schemaVersion !== 1 || baseline.ref !== "main" || !Array.isArray(baseline.files)) {
@@ -64,6 +76,11 @@ export function readUpstreamBaseline(filename = path.join(PROJECT_ROOT, "upstrea
   return baseline;
 }
 
+/**
+ * Compare the reviewed source list against one repository.
+ * @param {{repository: string, baseline?: Baseline, fetchImplementation?: typeof fetch}} [options]
+ * @returns {Promise<{path: string, status: "unchanged" | "changed" | "removed", previous: string, current?: string, url?: string}[]>}
+ */
 export async function compareUpstream({
   repository,
   baseline = readUpstreamBaseline(),
@@ -109,6 +126,9 @@ export async function compareUpstream({
   return results;
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({
     options: {

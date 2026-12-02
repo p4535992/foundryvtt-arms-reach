@@ -1,3 +1,10 @@
+/**
+ * Verify a fresh build of the installable distribution.
+ * @module
+ */
+
+/** @import { Verification } from "./types.js" */
+
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -5,6 +12,11 @@ import { PROJECT_ROOT, getModuleDirectory, isMain, readManifest, reportError } f
 import { runPacks } from "./packs.js";
 import { collectModuleFiles, verifyModuleDirectory, verifyModuleFiles } from "./verify-package.js";
 
+/**
+ * Rebuild the distribution in isolation and verify its installable contents.
+ * @param {{projectRoot?: string}} [options]
+ * @returns {Promise<Verification>}
+ */
 export async function checkDistribution({ projectRoot = PROJECT_ROOT } = {}) {
   const built = getModuleDirectory("dist", projectRoot);
   if (!readManifest(projectRoot).packs?.length) return verifyModuleDirectory(built);

@@ -1,3 +1,8 @@
+/**
+ * Verify archives, release notes and pinned manifest URLs.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
@@ -29,6 +34,11 @@ import { compareUpstream, readUpstreamBaseline } from "../build/upstream.js";
 const REPOSITORY = "example-owner/example-module";
 const TAG = "1.2.3";
 
+/**
+ * Create the isolated state shared by this suite.
+ * @param {import("node:test").TestContext} t
+ * @param {string} [version]
+ */
 function fixture(t, version = TAG) {
   const temporary = path.join(PROJECT_ROOT, ".test-tmp");
   fs.mkdirSync(temporary, { recursive: true });

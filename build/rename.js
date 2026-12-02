@@ -1,3 +1,10 @@
+/**
+ * Apply coordinated project identity changes.
+ * @module
+ */
+
+/** @import { IdentityFile, RenameOptions } from "./types.js" */
+
 import fs from "node:fs/promises";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
@@ -6,6 +13,11 @@ import { format, resolveConfig } from "prettier";
 import { PROJECT_ROOT, isMain, reportError } from "./config.js";
 import { parseReleaseTag, releaseUrls } from "./verify-package.js";
 
+/**
+ * Normalize the repository URL used for authored identity.
+ * @param {string} value
+ * @returns {string}
+ */
 function repositoryUrl(value) {
   if (typeof value !== "string" || !value.trim()) throw new Error("--repository must not be empty.");
   const input = value.trim();
@@ -18,6 +30,13 @@ function repositoryUrl(value) {
   return normalized;
 }
 
+/**
+ * Read a single authored identity file and retain its original contents.
+ * @param {string} projectRoot
+ * @param {string} relative
+ * @param {{optional?: boolean}} [options]
+ * @returns {Promise<IdentityFile | null>}
+ */
 async function readIdentityFile(projectRoot, relative, { optional = false } = {}) {
   const file = path.join(projectRoot, relative);
   let stat;
@@ -31,6 +50,12 @@ async function readIdentityFile(projectRoot, relative, { optional = false } = {}
   return { file, relative, before: await fs.readFile(file, "utf8") };
 }
 
+/**
+ * Rewrite only the exported identity literals in a constants file.
+ * @param {IdentityFile} file
+ * @param {Record<string, string>} values
+ * @returns {Promise<string>}
+ */
 async function updateLiteralConstants(file, values) {
   // A semicolon or the next export ends the declaration. Reject computed expressions.
   const pattern =
@@ -47,6 +72,12 @@ async function updateLiteralConstants(file, values) {
   return file.before.replace(pattern, (_declaration, name) => declarations.get(name));
 }
 
+/**
+ * Serialize an updated metadata document alongside its original bytes.
+ * @param {IdentityFile} file
+ * @param {object} data
+ * @returns {Promise<IdentityFile & {after: string}>}
+ */
 async function updateJsonFile(file, data) {
   if (JSON.stringify(JSON.parse(file.before)) === JSON.stringify(data)) return { ...file, after: file.before };
   const json = JSON.stringify(data, null, 2) + "\n";
@@ -60,6 +91,11 @@ async function updateJsonFile(file, data) {
   return { ...file, after };
 }
 
+/**
+ * Plan project identity edits without writing them.
+ * @param {RenameOptions} [options]
+ * @returns {Promise<(IdentityFile & {after: string})[]>}
+ */
 export async function planRename({ projectRoot = PROJECT_ROOT, id, title, description, version, repository } = {}) {
   if (id !== undefined && !/^[a-z][a-z0-9-]*$/.test(id))
     throw new Error("--id must use lowercase letters, numbers, and hyphens, starting with a letter.");
@@ -136,6 +172,11 @@ export async function planRename({ projectRoot = PROJECT_ROOT, id, title, descri
   return changes.filter((change) => change.after !== change.before);
 }
 
+/**
+ * Apply a validated rename and return the changed paths.
+ * @param {RenameOptions} [options]
+ * @returns {Promise<string[]>}
+ */
 export async function renameModule(options = {}) {
   const changes = await planRename(options);
   if (options.dryRun) return changes.map((change) => change.relative);
@@ -164,6 +205,9 @@ export async function renameModule(options = {}) {
   return changes.map((change) => change.relative);
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({
     options: {

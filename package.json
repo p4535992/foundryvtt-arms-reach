@@ -32,7 +32,7 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "test": "node --test",
-    "check": "npm run lint && npm run format:check && npm test && npm run build && node build/check-dist.js",
+    "check": "npm run lint && npm run format:check && npm run types:check && npm run docs && npm test && npm run build && node build/check-dist.js",
     "verify:package": "node build/verify-package.js",
     "release:prepare": "node build/release.js",
     "link": "node build/link.js",
@@ -40,15 +40,21 @@
     "pack": "node build/packs.js pack",
     "unpack": "node build/packs.js unpack",
     "rename-module": "node build/rename.js",
-    "upstream:check": "node build/upstream.js"
+    "upstream:check": "node build/upstream.js",
+    "types": "tsc --project jsconfig.json",
+    "docs": "typedoc --options typedoc.json",
+    "types:check": "npm run types && tsc --project jsconfig.validation.json"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
     "@foundryvtt/foundryvtt-cli": "3.0.5",
+    "@types/node": "24.12.0",
     "eslint": "10.15.0",
     "globals": "17.14.0",
     "prettier": "3.8.3",
     "sass": "1.99.0",
+    "typedoc": "0.28.15",
+    "typescript": "5.9.3",
     "vite": "8.0.10"
   }
 }

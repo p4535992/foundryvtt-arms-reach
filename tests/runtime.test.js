@@ -1,3 +1,8 @@
+/**
+ * Exercise settings, hooks and client readiness.
+ * @module
+ */
+
 import { HandlebarsHelpers } from "../src/scripts/handlebars-helpers.js";
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -10,6 +15,10 @@ import { moduleSocket } from "../src/scripts/socket/module-socket.js";
 import { getLibWrapper, LibWrapperFallback } from "../src/scripts/lib/libwrapper-shim.js";
 import { configureLogging, reportError } from "../src/scripts/logger.js";
 
+/**
+ * Create an API instance with controllable application rendering.
+ * @param {() => Promise<unknown>} openApplication
+ */
 function createApiController(openApplication) {
   const api = new ModuleApi({ openApplication, socket: null });
   return {

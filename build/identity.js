@@ -1,3 +1,8 @@
+/**
+ * Validate and transform the authored module identity.
+ * @module
+ */
+
 import { createHash } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -5,12 +10,24 @@ import { pathToFileURL } from "node:url";
 import { PROJECT_ROOT, readManifest } from "./config.js";
 import { parseReleaseTag } from "./verify-package.js";
 
+/** Authored root of each localization file before the build substitutes the module ID. */
 export const LANGUAGE_NAMESPACE = "__MODULE_ID__";
 
+/**
+ * Fail validation when identity metadata disagrees.
+ * @param {unknown} condition
+ * @param {string} message
+ * @returns {void}
+ */
 function requireIdentity(condition, message) {
   if (!condition) throw new Error(message);
 }
 
+/**
+ * Validate the manifest, package metadata and literal module constants together.
+ * @param {{projectRoot?: string}} [options]
+ * @returns {Promise<{manifest: import("./types.js").Manifest, packageJson: {name: string, version: string, description?: string, main: string, type: string, license: string}, constants: typeof import("../src/scripts/constants.js")}>}
+ */
 export async function validateProjectIdentity({ projectRoot = PROJECT_ROOT } = {}) {
   const manifest = readManifest(projectRoot);
   const packageJson = JSON.parse(await fs.readFile(path.join(projectRoot, "package.json"), "utf8"));
@@ -52,6 +69,12 @@ export async function validateProjectIdentity({ projectRoot = PROJECT_ROOT } = {
   return { manifest, packageJson, constants };
 }
 
+/**
+ * Replace the language namespace structurally and return UTF-8 bytes.
+ * @param {Buffer} bytes
+ * @param {{moduleId: string, filename?: string}} options
+ * @returns {Buffer}
+ */
 export function renderLanguageSource(bytes, { moduleId, filename = "Language source" }) {
   requireIdentity(/^[a-z][a-z0-9-]*$/u.test(moduleId), "A valid module ID is required to render translations.");
   const translations = JSON.parse(bytes.toString("utf8"));

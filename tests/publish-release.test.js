@@ -1,3 +1,8 @@
+/**
+ * Exercise release publication against an in-memory service.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
@@ -13,6 +18,11 @@ const OTHER_COMMIT = "89abcdef0123456789abcdef0123456789abcdef";
 const VERSION = "14.0.1";
 const PREFIX = `/repos/${REPOSITORY}`;
 
+/**
+ * Prepare matching release assets in a temporary directory.
+ * @param {import("node:test").TestContext} t
+ * @param {string} [version]
+ */
 function artifactFixture(t, version = VERSION) {
   const temporary = path.join(PROJECT_ROOT, ".test-tmp");
   fs.mkdirSync(temporary, { recursive: true });
@@ -51,21 +61,39 @@ function artifactFixture(t, version = VERSION) {
   return { version, channel: "stable", commit: COMMIT, repository: REPOSITORY, artifactDirectory, projectRoot: root };
 }
 
+/**
+ * Create a not-found response for the test client.
+ */
 function missing() {
   const error = new Error("Not found");
   error.status = 404;
   return error;
 }
 
+/**
+ * Calculate the digest expected for a release asset.
+ * @param {Uint8Array} bytes
+ */
 function digest(bytes) {
   return "sha256:" + createHash("sha256").update(bytes).digest("hex");
 }
 
+/**
+ * Build a remote asset record from local fixture bytes.
+ * @param {ReturnType<typeof artifactFixture>} input
+ * @param {string} name
+ * @param {number} id
+ */
 function assetFromFixture(input, name, id) {
   const bytes = fs.readFileSync(path.join(input.artifactDirectory, name));
   return { id, name, state: "uploaded", size: bytes.length, digest: digest(bytes) };
 }
 
+/**
+ * Create a draft with the marker matching the fixture.
+ * @param {ReturnType<typeof artifactFixture>} input
+ * @param {Record<string, unknown>} [overrides]
+ */
 function ownedDraft(input, overrides = {}) {
   const request = normalizeReleaseRequest(input.version, input.channel, input.commit);
   return {
@@ -81,6 +109,10 @@ function ownedDraft(input, overrides = {}) {
   };
 }
 
+/**
+ * Create an isolated release service for publication tests.
+ * @param {{tag?: object, annotatedTags?: object, releases?: object[], assets?: object[], latest?: object, latestAfterUploads?: object, failUploadAt?: number, corruptAsset?: Record<string, unknown>, publishBeforeFinalGuard?: boolean}} [options]
+ */
 function fakeApi({
   tag,
   annotatedTags = {},

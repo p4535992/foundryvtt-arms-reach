@@ -1,3 +1,10 @@
+/**
+ * Link the built module into a Foundry data directory.
+ * @module
+ */
+
+/** @import { FoundryConfig } from "./types.js" */
+
 import fs from "node:fs/promises";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -11,6 +18,11 @@ import {
   reportError,
 } from "./config.js";
 
+/**
+ * Link the built module into the local Foundry data directory.
+ * @param {{projectRoot?: string, outRoot?: string, config?: FoundryConfig}} [options]
+ * @returns {Promise<{linkPath: string, target: string, created: boolean}>}
+ */
 export async function linkModule({
   projectRoot = PROJECT_ROOT,
   outRoot = "dist",
@@ -44,6 +56,9 @@ export async function linkModule({
   return { linkPath, target, created: true };
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({ options: { "out-root": { type: "string", default: "dist" } } });
   const result = await linkModule({ outRoot: values["out-root"] });

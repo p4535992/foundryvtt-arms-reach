@@ -1,7 +1,16 @@
+/**
+ * Exercise native query routing and authorization.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { ModuleSocket, moduleSocket } from "../src/scripts/socket/module-socket.js";
 
+/**
+ * Create the isolated state shared by this suite.
+ * @param {{timeout?: number}} [options]
+ */
 function fixture({ timeout = 10_000 } = {}) {
   const queries = {};
   const calls = [];

@@ -1,3 +1,10 @@
+/**
+ * Copy module assets and orchestrate Vite builds.
+ * @module
+ */
+
+/** @import { BuildOptions } from "./types.js" */
+
 import fs from "node:fs/promises";
 import { watch } from "node:fs";
 import path from "node:path";
@@ -6,9 +13,15 @@ import { PROJECT_ROOT, getModuleDirectory, isMain, readManifest, reportError } f
 import { renderLanguageSource, validateProjectIdentity } from "./identity.js";
 import { cleanModuleDirectory, prepareModuleDirectory } from "./clean.js";
 
+/** Asset directories synchronized alongside the runtime bundle. */
 export const STATIC_DIRECTORIES = ["lang", "templates", "assets"];
 const BUILD_MODES = new Set(["development", "stage", "production"]);
 
+/**
+ * Read file metadata without following symbolic links.
+ * @param {string} file
+ * @returns {Promise<import("node:fs").Stats | null>}
+ */
 async function lstat(file) {
   try {
     return await fs.lstat(file);
@@ -18,6 +31,13 @@ async function lstat(file) {
   }
 }
 
+/**
+ * Synchronize a static resource tree and optionally transform file contents.
+ * @param {string} source
+ * @param {string} destination
+ * @param {(file: string) => Promise<Buffer>} [readBytes]
+ * @returns {Promise<void>}
+ */
 async function copyTree(source, destination, readBytes) {
   const sourceStat = await lstat(source);
   const destinationStat = await lstat(destination);
@@ -46,6 +66,12 @@ async function copyTree(source, destination, readBytes) {
   for (const name of names) await copyTree(path.join(source, name), path.join(destination, name), readBytes);
 }
 
+/**
+ * Read a static asset and expand the module namespace for translations.
+ * @param {string} file
+ * @param {{sourceRoot?: string, moduleId?: string}} [options]
+ * @returns {Promise<Buffer>}
+ */
 export async function readStaticResource(file, { sourceRoot = path.join(PROJECT_ROOT, "src"), moduleId } = {}) {
   const bytes = await fs.readFile(file);
   const relative = path.relative(sourceRoot, file).split(path.sep).join("/");
@@ -54,12 +80,23 @@ export async function readStaticResource(file, { sourceRoot = path.join(PROJECT_
     : bytes;
 }
 
+/**
+ * Check whether a source path is copied by the resource plugin.
+ * @param {string} file
+ * @param {string} [sourceRoot]
+ * @returns {boolean}
+ */
 export function isStaticResource(file, sourceRoot = path.join(PROJECT_ROOT, "src")) {
   const relative = path.relative(sourceRoot, file);
   if (!relative || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return false;
   return relative === "module.json" || STATIC_DIRECTORIES.includes(relative.split(path.sep)[0]);
 }
 
+/**
+ * Copy the manifest, translations, templates and assets to the module directory.
+ * @param {{sourceRoot?: string, targetRoot?: string, expectedId?: string}} [options]
+ * @returns {Promise<void>}
+ */
 export async function syncStaticResources({
   sourceRoot = path.join(PROJECT_ROOT, "src"),
   targetRoot = getModuleDirectory(),
@@ -79,6 +116,11 @@ export async function syncStaticResources({
   }
 }
 
+/**
+ * Debounce source changes and return the asynchronous watcher shutdown callback.
+ * @param {{sourceRoot: string, targetRoot: string, expectedId?: string, onChange?: () => void, onError?: (error: unknown) => void, debounce?: number}} options
+ * @returns {() => Promise<void>}
+ */
 export function watchStaticResources({
   sourceRoot,
   targetRoot,
@@ -135,6 +177,11 @@ const CONTENT_TYPES = {
   ".css": "text/css; charset=utf-8",
 };
 
+/**
+ * Create the Vite plugin that serves and copies module resources.
+ * @param {BuildOptions} options
+ * @returns {import("vite").Plugin}
+ */
 export function createResourcesPlugin({
   projectRoot = PROJECT_ROOT,
   outRoot = "dist",
@@ -172,6 +219,10 @@ export function createResourcesPlugin({
     async closeWatcher() {
       await stopWatching?.();
     },
+    /**
+     * Serve module assets directly during local development.
+     * @param {import("vite").ViteDevServer} server
+     */
     async configureServer(server) {
       const { manifest } = await validateProjectIdentity({ projectRoot });
       if (manifest.id !== id)
@@ -220,6 +271,10 @@ export function createResourcesPlugin({
         }
       });
     },
+    /**
+     * Notify the development client when module resources change.
+     * @param {import("vite").HmrContext} context
+     */
     handleHotUpdate(context) {
       const relative = path.relative(sourceRoot, context.file);
       if (relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) return;
@@ -232,6 +287,10 @@ export function createResourcesPlugin({
   };
 }
 
+/**
+ * Build the installable distribution using the same resource pipeline as development.
+ * @param {BuildOptions} [options]
+ */
 export async function runBuild({
   projectRoot = PROJECT_ROOT,
   outRoot = "dist",
@@ -256,6 +315,9 @@ export async function runBuild({
   return result;
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 async function main() {
   const { values } = parseArgs({
     options: {

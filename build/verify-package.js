@@ -1,3 +1,10 @@
+/**
+ * Validate package layouts, manifests and release integrity.
+ * @module
+ */
+
+/** @import { ChangelogEntry, PackageFiles, Verification, VerifyOptions } from "./types.js" */
+
 import fs from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
@@ -9,6 +16,11 @@ const ROOT_FILES = new Set(["module.json", "README.md", "CHANGELOG.md", "LICENSE
 const REQUIRED_FILES = ["module.json", "README.md", "CHANGELOG.md", "LICENSE"];
 const CHANGE_CATEGORIES = new Set(["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]);
 
+/**
+ * Validate the lowercase Foundry module identifier.
+ * @param {string} id
+ * @returns {string}
+ */
 export function validateModuleId(id) {
   if (typeof id !== "string" || !/^[a-z][a-z0-9-]*$/u.test(id)) {
     throw new Error(
@@ -18,6 +30,11 @@ export function validateModuleId(id) {
   return id;
 }
 
+/**
+ * Parse a semantic version suitable for an exact release tag.
+ * @param {string} tag
+ * @returns {{tag: string, version: string}}
+ */
 export function parseReleaseTag(tag) {
   if (typeof tag !== "string") throw new Error("A release tag is required.");
   const version = tag;
@@ -31,6 +48,11 @@ export function parseReleaseTag(tag) {
   return { tag, version };
 }
 
+/**
+ * Require the source manifest and package versions to agree.
+ * @param {string} [projectRoot]
+ * @returns {string}
+ */
 export function readProjectReleaseVersion(projectRoot = PROJECT_ROOT) {
   const manifest = JSON.parse(fs.readFileSync(path.join(projectRoot, "src", "module.json"), "utf8"));
   const packageJson = JSON.parse(fs.readFileSync(path.join(projectRoot, "package.json"), "utf8"));
@@ -41,6 +63,12 @@ export function readProjectReleaseVersion(projectRoot = PROJECT_ROOT) {
   return version;
 }
 
+/**
+ * Extract and validate the dated notes for exactly one release.
+ * @param {string} changelog
+ * @param {string} tag
+ * @returns {ChangelogEntry}
+ */
 export function extractChangelogEntry(changelog, tag) {
   const { version } = parseReleaseTag(tag);
   if (typeof changelog !== "string") throw new Error("CHANGELOG.md must contain Markdown text.");
@@ -98,6 +126,11 @@ export function extractChangelogEntry(changelog, tag) {
   return { version, date, body: completeBody };
 }
 
+/**
+ * Validate a repository in owner/name form.
+ * @param {string} repository
+ * @returns {string}
+ */
 export function validateRepository(repository) {
   if (
     typeof repository !== "string" ||
@@ -109,6 +142,11 @@ export function validateRepository(repository) {
   return repository;
 }
 
+/**
+ * Calculate the exact asset URLs and stable update feed.
+ * @param {string} repository
+ * @param {string} tag
+ */
 export function releaseUrls(repository, tag) {
   validateRepository(repository);
   const { version } = parseReleaseTag(tag);
@@ -128,6 +166,11 @@ export function releaseUrls(repository, tag) {
   };
 }
 
+/**
+ * Normalize a relative path from the package manifest.
+ * @param {string} value
+ * @returns {string}
+ */
 function normalizeManifestPath(value) {
   if (typeof value !== "string") throw new Error("Manifest asset paths must be strings.");
   const normalized = value.startsWith("./") ? value.slice(2) : value;
@@ -136,6 +179,11 @@ function normalizeManifestPath(value) {
   return normalized;
 }
 
+/**
+ * Reject files outside the approved installable layout.
+ * @param {string} name
+ * @returns {void}
+ */
 function assertRuntimePath(name) {
   assertArchivePath(name);
   const parts = name.split("/");
@@ -153,9 +201,21 @@ function assertRuntimePath(name) {
   }
 }
 
+/**
+ * Read the module tree into a map indexed by relative archive path.
+ * @param {string} directory
+ * @param {{packsDirectory?: string}} [options]
+ * @returns {PackageFiles}
+ */
 export function collectModuleFiles(directory, { packsDirectory } = {}) {
   const root = path.resolve(directory);
   const files = new Map();
+  /**
+   * Traverse a module directory and collect its regular files.
+   * @param {string} current
+   * @param {string} [prefix]
+   * @returns {void}
+   */
   function walk(current, prefix = "") {
     const info = fs.lstatSync(current);
     if (info.isSymbolicLink()) throw new Error("Release input cannot contain symbolic links: " + current);
@@ -180,6 +240,12 @@ export function collectModuleFiles(directory, { packsDirectory } = {}) {
   return files;
 }
 
+/**
+ * Validate runtime layout, declared assets and optional release metadata.
+ * @param {PackageFiles} files
+ * @param {VerifyOptions} [options]
+ * @returns {Verification}
+ */
 export function verifyModuleFiles(files, { tag, repository, release = false } = {}) {
   for (const name of files.keys()) assertRuntimePath(name);
   for (const name of REQUIRED_FILES) {
@@ -204,6 +270,11 @@ export function verifyModuleFiles(files, { tag, repository, release = false } = 
       throw new Error("Manifest compatibility." + field + " must be a Foundry version when supplied.");
     }
   }
+  /**
+   * Require a referenced asset to be included in the archive.
+   * @param {string} value
+   * @returns {void}
+   */
   function requireFile(value) {
     const name = normalizeManifestPath(value);
     if (!files.has(name)) throw new Error("Manifest refers to a missing file: " + name);
@@ -255,10 +326,21 @@ export function verifyModuleFiles(files, { tag, repository, release = false } = 
   return { manifest, fileCount: files.size, changelog };
 }
 
+/**
+ * Verify the distribution at the supplied directory.
+ * @param {string} directory
+ * @param {VerifyOptions} [options]
+ * @returns {Verification}
+ */
 export function verifyModuleDirectory(directory, options = {}) {
   return verifyModuleFiles(collectModuleFiles(directory), options);
 }
 
+/**
+ * Verify a published ZIP and its matching standalone manifest.
+ * @param {{manifestPath: string, zipPath: string, tag: string, repository: string}} options
+ * @returns {Verification}
+ */
 export function verifyPackage({ manifestPath, zipPath, tag, repository }) {
   const manifestBytes = fs.readFileSync(manifestPath);
   const manifest = JSON.parse(manifestBytes.toString("utf8"));
@@ -283,6 +365,9 @@ export function verifyPackage({ manifestPath, zipPath, tag, repository }) {
   return verifyModuleFiles(files, { tag, repository, release: true });
 }
 
+/**
+ * Run the command with its parsed CLI options.
+ */
 function main() {
   const { values } = parseArgs({
     options: {

@@ -1,11 +1,25 @@
+/**
+ * Read and write deterministic ZIP archives.
+ * @module
+ */
+
+/** @import { PackageFiles } from "./types.js" */
+
 import { crc32, deflateRawSync, inflateRawSync } from "node:zlib";
 
 const UINT32_LIMIT = 0xffffffff;
 const ENTRY_LIMIT = 0xffff;
 const UTF8 = 0x0800;
 const decoder = new TextDecoder("utf-8", { fatal: true });
+/** Default maximum total number of decompressed bytes accepted by the reader. */
 export const MAX_UNCOMPRESSED_BYTES = 512 * 1024 * 1024;
 
+/**
+ * Validate a path before storing it in or extracting it from a ZIP.
+ * @param {string} name
+ * @param {{directory?: boolean}} [options]
+ * @returns {string}
+ */
 export function assertArchivePath(name, { directory = false } = {}) {
   // eslint-disable-next-line no-control-regex -- Archive paths must reject control characters and backslashes.
   if (typeof name !== "string" || !name || /[\u0000-\u001f\u007f\\]/u.test(name)) {
@@ -26,6 +40,12 @@ export function assertArchivePath(name, { directory = false } = {}) {
   return name;
 }
 
+/**
+ * Check a numeric field against the ZIP32 representation.
+ * @param {number} value
+ * @param {string} label
+ * @returns {void}
+ */
 function assertZip32(value, label) {
   if (!Number.isSafeInteger(value) || value < 0 || value >= UINT32_LIMIT) {
     throw new Error(label + " exceeds the supported ZIP32 limit.");
@@ -33,8 +53,9 @@ function assertZip32(value, label) {
 }
 
 /**
- * A small deterministic ZIP32 writer for release artifacts. It writes files only,
- * uses UTF-8 names and fixed timestamps, and never follows filesystem links.
+ * Encode a deterministic ZIP from portable paths and file buffers.
+ * @param {PackageFiles} files
+ * @returns {Buffer}
  */
 export function encodeZip(files) {
   const entries = files instanceof Map ? [...files] : Object.entries(files);
@@ -104,8 +125,10 @@ export function encodeZip(files) {
 }
 
 /**
- * Read the ZIP32 format emitted above without extracting it. Central/local
- * headers, bounds, duplicate names, file types, sizes, and CRCs are checked.
+ * Read and validate ZIP entries within the decompression limit.
+ * @param {Uint8Array} input
+ * @param {{maxUncompressedBytes?: number}} [options]
+ * @returns {PackageFiles}
  */
 export function decodeZip(input, { maxUncompressedBytes = MAX_UNCOMPRESSED_BYTES } = {}) {
   const zip = Buffer.from(input);

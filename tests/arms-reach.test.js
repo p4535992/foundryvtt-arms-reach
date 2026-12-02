@@ -1,3 +1,8 @@
+/**
+ * Exercise distance, canvas and remote reach behavior.
+ * @module
+ */
+
 import assert from "node:assert/strict";
 import test from "node:test";
 import { DoorsReach } from "../src/scripts/DoorsReach.js";
@@ -15,6 +20,11 @@ import {
 import { registerSocketHandlers } from "../src/scripts/socket/handlers.js";
 import { moduleSocket } from "../src/scripts/socket/module-socket.js";
 
+/**
+ * Install test globals and restore their descriptors after the test.
+ * @param {import("node:test").TestContext} t
+ * @param {Record<string, unknown>} values
+ */
 function installGlobals(t, values) {
   for (const [name, value] of Object.entries(values)) {
     const original = Object.getOwnPropertyDescriptor(globalThis, name);

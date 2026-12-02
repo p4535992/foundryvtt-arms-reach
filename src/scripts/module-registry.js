@@ -1,11 +1,27 @@
+/**
+ * Attach runtime services while preserving the original manifest data.
+ * @module
+ */
+
+/** @import { ModuleRecord } from "./types.js" */
+
 import { MODULE_ID } from "./constants.js";
 
+/**
+ * Resolve the installed module record from Foundry's registry.
+ * @returns {ModuleRecord}
+ */
 function getModule() {
   const module = globalThis.game?.modules?.get(MODULE_ID);
   if (!module) throw new Error(`Foundry did not register the ${MODULE_ID} module.`);
   return module;
 }
 
+/**
+ * Expose the API on the installed module record.
+ * @param {typeof import("./api.js").moduleApi} api
+ * @returns {ModuleRecord}
+ */
 export function registerModuleApi(api) {
   const module = getModule();
   module.api = api;
@@ -13,8 +29,9 @@ export function registerModuleApi(api) {
 }
 
 /**
- * Preserve the manifest's BooleanField source while exposing the required runtime
- * alias. The canonical service remains available through module.api.socket.
+ * Expose the runtime socket while preserving the serialized boolean flag. Return the restoration callback.
+ * @param {typeof import("./socket/module-socket.js").moduleSocket} socket
+ * @returns {() => void}
  */
 export function registerModuleSocket(socket) {
   const module = getModule();
@@ -32,6 +49,10 @@ export function registerModuleSocket(socket) {
     throw new Error("The module manifest must preserve its boolean socket flag.");
   }
 
+  /**
+   * Restore the manifest descriptor if this module still owns the alias.
+   * @returns {void}
+   */
   const restore = () => {
     const current = Object.getOwnPropertyDescriptor(module, "socket");
     if (

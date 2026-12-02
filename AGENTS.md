@@ -9,6 +9,7 @@
 - Keep application classes and template filenames generic. Use ModuleSettingsApplication and the real client debug setting; register custom Handlebars helpers through the module-scoped registry during init.
 - Keep lifecycle handlers small and make asynchronous readiness explicit.
 - Keep libWrapper optional. Do not enable demonstration patches in a fresh starter.
+- Document JavaScript contracts with typed JSDoc. Keep macro and socket declarations usable in strict consumers and run TypeDoc validation before release.
 - Use English for documentation, comments, workflow labels, and source translations.
 - Keep the Arms Reach API reference in wiki/api.md and link it from the README. Keep all Node.js development, build, and release scripts in `build/`.
 - Keep package, source-manifest, and literal constant versions synchronized; the initial project version is `14.0.0`.
