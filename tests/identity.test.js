@@ -117,7 +117,7 @@ test("the actual runtime builds for a new identity after changing only the three
 
   const originals = await readTree(sourceRoot);
   await fs.cp(sourceRoot, copiedSource, { recursive: true });
-  for (const filename of ["package.json", "README.md", "LICENSE", "THIRD_PARTY_NOTICES.md", "CHANGELOG.md"]) {
+  for (const filename of ["package.json", "README.md", "LICENSE", "CHANGELOG.md"]) {
     await fs.copyFile(path.join(PROJECT_ROOT, filename), path.join(projectRoot, filename));
   }
 

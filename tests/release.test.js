@@ -56,8 +56,7 @@ function fixture(t, version = TAG) {
     "README.md": "# Example Module\n",
     "CHANGELOG.md": `# Changelog\n\n## [Unreleased]\n\n## [${version}] - 2026-11-19\n\n### Added\n\n- Add the example module.\n\n## [1.2.2] - 2026-10-01\n\n### Fixed\n\n- Repair a previous version.\n`,
     LICENSE: "MIT License\n",
-    "THIRD_PARTY_NOTICES.md": "# Third-party notices\n",
-    "wiki/runtime.md": "# Runtime\n",
+    "wiki/api.md": "# API and sockets\n",
   };
   for (const [filename, content] of Object.entries(files)) {
     const absolute = path.join(moduleDirectory, filename);
@@ -155,11 +154,12 @@ test("packaging emits an id directory, exact-release URLs, identical manifests, 
   assert.equal(result.manifest.download, "https://github.com/" + REPOSITORY + "/releases/download/1.2.3/module.zip");
   assert.ok([...entries.keys()].every((name) => name.startsWith("example-module/")));
   assert.ok(entries.get("example-module/module.json").equals(external));
+  assert.equal(entries.get("example-module/wiki/api.md").toString("utf8"), "# API and sockets\n");
   assert.equal(entries.has("module.json"), false);
   assert.equal(entries.has("example-module/package.json"), false);
   assert.ok(fs.readFileSync(path.join(input.moduleDirectory, "module.json")).equals(original));
   assert.equal(result.manifest.compatibility.verified, undefined);
-  assert.equal(verifyPackage({ ...result, tag: TAG, repository: REPOSITORY }).fileCount, 11);
+  assert.equal(verifyPackage({ ...result, tag: TAG, repository: REPOSITORY }).fileCount, 10);
   assert.match(
     fs.readFileSync(path.join(input.artifactDirectory, "changelog-section.md"), "utf8"),
     /Add the example module/u,
@@ -183,7 +183,7 @@ test("prerelease packaging verifies pinned manifests and rejects a stable-feed s
   assert.equal(result.manifest.version, "1.2.3-rc.1");
   assert.equal(result.manifest.manifest, urls.attachedManifest);
   assert.equal(result.manifest.download, urls.download);
-  assert.equal(verifyPackage({ ...result, tag: input.tag, repository: input.repository }).fileCount, 11);
+  assert.equal(verifyPackage({ ...result, tag: input.tag, repository: input.repository }).fileCount, 10);
 
   const archive = decodeZip(fs.readFileSync(result.zipPath));
   const bytes = Buffer.from(JSON.stringify({ ...result.manifest, manifest: urls.stableManifest }));
@@ -397,6 +397,7 @@ test("manual upstream comparison requests only the explicit source-file allowlis
   const baseline = readUpstreamBaseline();
   const calls = [];
   const results = await compareUpstream({
+    repository: REPOSITORY,
     baseline,
     fetchImplementation: async (url, options) => {
       calls.push({ url, options });
@@ -407,11 +408,7 @@ test("manual upstream comparison requests only the explicit source-file allowlis
   });
   assert.equal(calls.length, baseline.files.length);
   assert.ok(results.every((item) => item.status === "unchanged"));
-  assert.ok(
-    calls.every((item) =>
-      item.url.startsWith("https://api.github.com/repos/p4535992/foundryvtt-module-template/contents/"),
-    ),
-  );
+  assert.ok(calls.every((item) => item.url.startsWith("https://api.github.com/repos/" + REPOSITORY + "/contents/")));
   assert.ok(calls.every((item) => item.options.redirect === "error"));
 });
 

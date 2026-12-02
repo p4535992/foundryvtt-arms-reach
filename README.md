@@ -2,17 +2,11 @@
 
 ![Latest Release Download Count](https://img.shields.io/github/downloads/p4535992/foundryvtt-arms-reach/latest/module.zip?color=2b82fc&label=DOWNLOADS&style=for-the-badge)
 
-[![Forge Installs](https://img.shields.io/badge/dynamic/json?label=Forge%20Installs&query=package.installs&suffix=%25&url=https%3A%2F%2Fforge-vtt.com%2Fapi%2Fbazaar%2Fpackage%2Farms-reach&colorB=006400&style=for-the-badge)](https://forge-vtt.com/bazaar#package=arms-reach)
-
 ![Minimum Foundry Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-arms-reach%2Fmain%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.minimum&colorB=orange&style=for-the-badge)
 
 ![Latest Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-arms-reach%2Fmain%2Fsrc%2Fmodule.json&label=Latest%20Release&prefix=v&query=$.version&colorB=red&style=for-the-badge)
 
-[![Foundry Hub Endorsements](https://img.shields.io/endpoint?logoColor=white&url=https%3A%2F%2Fwww.foundryvtt-hub.com%2Fwp-json%2Fhubapi%2Fv1%2Fpackage%2Farms-reach%2Fshield%2Fendorsements&style=for-the-badge)](https://www.foundryvtt-hub.com/package/arms-reach/)
-
 ![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-arms-reach/total?style=for-the-badge)
-
-[![Translation status](https://weblate.foundryvtt-hub.com/widgets/arms-reach/-/287x66-black.png)](https://weblate.foundryvtt-hub.com/engage/arms-reach/)
 
 Arms Reach checks how far a player’s token can reach when interacting with objects on the Foundry canvas. Doors work immediately after activation. A GM can turn on other object types, change their ranges and override the range of an individual object.
 
@@ -32,12 +26,12 @@ This branch targets Foundry VTT 14. The installer uses the latest published rele
 | Stairway          | The optional Stairways module’s pre-teleport hook checks the departure point before moving a token.                                                                                                                     | No                       |                2.5 |
 | Map note          | Double-click a note to open its journal. The integration also enables core note display when that setting is available.                                                                                                 | No                       |                2.5 |
 | Token             | Double-click a target token to open its sheet, for example a loot actor. The source is the token controlled before the target was clicked.                                                                              | No                       |                  5 |
-| Ambient light     | Right-click the light control. The optional light-switch integration also checks its switch.                                                                                                                            | No                       |                2.5 |
-| Ambient sound     | Right-click the sound control.                                                                                                                                                                                          | No                       |                2.5 |
-| Drawing           | Click the drawing on its canvas layer.                                                                                                                                                                                  | No                       |                  5 |
-| Tile              | Click the tile on its canvas layer.                                                                                                                                                                                     | No                       |                  5 |
+| Ambient light     | Right-click the control on the GM lighting layer to toggle the light. The optional light-switch integration also checks its switch.                                                                                     | No                       |                2.5 |
+| Ambient sound     | Right-click the control on the GM sound layer to toggle the ambient sound.                                                                                                                                              | No                       |                2.5 |
+| Drawing           | Click to select an editable drawing on the drawings layer.                                                                                                                                                              | No                       |                  5 |
+| Tile              | Click to select a tile on the GM tiles layer.                                                                                                                                                                           | No                       |                  5 |
 | Ordinary wall     | Macros can check the wall through the reach API. Doors have their own canvas control and settings.                                                                                                                      | Canvas click unavailable |                  0 |
-| Measured template | Macros can use the universal distance API with an explicit range.                                                                                                                                                       | Canvas click unavailable | Supplied by caller |
+| Measured template | Use the universal API with an explicit range for a legacy measured-template document on v14.                                                                                                                            | Canvas click unavailable | Supplied by caller |
 
 Foundry and the game system determine which controls and sheets a player can use. A successful reach check forwards the original interaction. Foundry handles door permissions, pause, lock state and configured door sounds.
 
@@ -45,63 +39,46 @@ Foundry and the game system determine which controls and sheets a player can use
 
 Select one token. With the owned-token fallback enabled (the default), a player with no selection uses their assigned character’s token on the scene or the first owned token available. Multiple selected player tokens cannot make a single-token reach check. The GM can require ownership of the source token, turn on reselection after interacting, and toggle failed-interaction notifications. A world setting controls the reach checks as a whole.
 
-GMs bypass range checks by default. Each supported category has its own GM setting. To test a player’s limit as GM, enable the check for that category and control exactly one token. Deselecting all tokens restores the GM bypass. Foundry’s right-click door lock action remains available to the GM.
+GMs bypass range checks by default. Each supported category has its own GM setting. To test a player’s limit as GM, enable the check for that category and control exactly one token. Deselecting all tokens restores the GM bypass. Foundry 14 also clears token selection when you switch to the lighting, sound, drawing or tile editing layer. On those layers a player with editing permission can use the owned-token fallback. Foundry’s right-click door lock action remains available to the GM.
 
 ### Set a range on one object
 
-Enable the placeable configuration setting under **Configure Settings → Arms Reach**, then open the object’s configuration. On a sheet with tabs, select **Arms Reach**. On a single-page sheet, look for the **Arms Reach** fieldset in the form body. Enter an **Interaction range** between 0 and 15 in increments of 0.5 and save the sheet. A positive value overrides the type’s default. A value of 0 restores that default. Turning off the sheet control hides the editor and preserves saved overrides.
+Enable the placeable configuration setting under **Configure Settings → Arms Reach**, then open the object’s configuration. On a sheet with tabs, select **Arms Reach**. On a single-page sheet, look for the **Arms Reach** fieldset in the form body. Enter an **Interaction range** between 0 and 15 in increments of 0.5 and save the sheet. A positive value overrides the type’s default. Measured templates take their range from the calling macro and have no range field. A value of 0 restores that default. Turning off the sheet control hides the editor and preserves saved overrides.
 
 For example, in a scene measured in feet, set one wall configured as a door to **10** and leave the world’s door range at **0.5**. Only that door gets the longer reach. Macros can read its numeric flag with `wall.document.getFlag("arms-reach", "range")`.
 
 ### Distance, elevation and optional integrations
 
-- Reach uses the separation between object footprints in scene units. Touching edges have zero horizontal separation. Doors and walls use the nearest point of the wall segment, including on diagonal walls. A token’s facing direction does not change its footprint. Appearance scaling, movement costs and system-specific weapon reach are separate from this measurement.
+- Reach uses the separation between object footprints in scene units. Touching edges have zero horizontal separation. Doors and walls use the nearest point of the wall segment, including on diagonal walls. Tiles use the scene-aligned bounds of their Foundry shape, including its texture anchor. A token’s facing direction does not change its footprint. Appearance scaling, movement costs and system-specific weapon reach are separate from this measurement.
 - When both objects supply elevation, the distance calculation can include vertical separation. The optional elevation check also compares applicable height limits. Levels and Wall Height can supply additional ranges.
+- For **Stairways**, enable both modules in the world and turn on the stairway integration in Arms Reach settings. Set the default range or open a departure stairway’s **Arms Reach** tab to override it. A value of 0 restores the world setting. In a test with Stairways 0.12.2 on Foundry 14.371 and D&D5e 6.1.2, a player could teleport at 5 feet with a 7.5-foot override and was blocked at 15 feet. [Stairways project](https://gitlab.com/SWW13/foundryvtt-stairways)
 - With **Tagger** active, turn on the filter for the desired type and add the exact tag `armsreach` to the objects you want to check. Doors use the wall filter. Other objects of that type continue to use their normal canvas interaction. Named tag lookups in macros require Tagger.
 - **libWrapper** is recommended when combining modules that wrap the same controls. Arms Reach includes a fallback. Remote queries use Foundry’s native transport.
 - The module registers a per-client debug setting and a GM menu to reset its stored world settings. The reset asks for confirmation. English, German, French, Spanish, Brazilian Portuguese and Polish translations are included.
 
 Earlier releases were used with Ambient Doors, Designer Door, Smart Doors, Door Color, Rideable and Lock & Key. Compatibility with a particular combination on Foundry 14 depends on the versions installed. A third-party trigger that opens a sheet or updates a document directly can bypass the canvas click. Macros implementing their own interaction can call the API below.
 
-## Macro API
+## Verified interactions on Foundry 14
 
-After Foundry is ready, use `game.modules.get("arms-reach").api`. For example, this checks a selected token against a door without opening it.
+These checks used Foundry 14.371, D&D5e 6.1.2 and separate GM and player clients on a five-foot grid.
 
-```js
-const api = game.modules.get("arms-reach").api;
-await api.whenReady;
-const token = canvas.tokens.controlled[0];
-const door = canvas.controls.doors.children.find((control) => control.visible);
-if (token && door) console.log(api.isReachable(token, door, 10));
-```
+| Scenario                                   | Observed result                                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Player opens and closes a door             | Each permitted click changed the wall state and played the configured sound. An out-of-range click left the door closed and produced no audio.                                                                                                                                                                   |
+| Player double-clicks a map note or a token | The journal or actor sheet opened in range and stayed closed out of range.                                                                                                                                                                                                                                       |
+| Player clicks their editable drawing       | The drawing was selected in range and remained unselected out of range.                                                                                                                                                                                                                                          |
+| GM edits a tile, light or sound            | The tile could be selected and right-click toggled each ambient control. Switching to these GM-only editing layers cleared token selection and applied the GM bypass. With one token selected and GM checks enabled, each object's click handler forwarded the interaction in range and refused it out of range. |
+| Player calls the macro API                 | Checks by document and ID passed nearby and failed farther away for notes, tokens, lights, sounds, drawings, tiles, ordinary walls and measured templates. The template checks used an explicit range.                                                                                                           |
+| GM saves an object override                | The range reopened at its saved value on token, light, drawing and tile tabs and on the single-page note, sound and wall forms. Stairways also exposed its own tab.                                                                                                                                              |
+| Player queries the GM                      | A wall query and its compatibility call agreed with local results. A different scene ID returned `false`. A status broadcast returned a result for each connected user.                                                                                                                                          |
 
-| Local methods                                                                                                     | Source and target                                                                                                                                                     |
-| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `isReachable`, `isReachableById`, `isReachableByIdOrName`, `isReachableByTag`                                     | Source token and a supported placeable or document, target object ID, name, or Tagger tag. These checks use the target type’s rules, GM settings and range overrides. |
-| `isReachableUniversal`, `isReachableByIdUniversal`, `isReachableByIdOrNameUniversal`, `isReachableByTagUniversal` | Source placeable and target object, object ID, name or tag. Supply the desired maximum distance. These compare geometry without a type-specific range or GM bypass.   |
+## Macro and socket API
 
-The argument order is `(source, target, maxDistance = 0, useGrid = false, userId)`. Type-specific checks fall back to their setting when the supplied range is zero. Universal checks with zero range require touching or overlapping footprints. With `useGrid`, the maximum counts grid intervals from the source, starting at one for touching objects. Name lookup is case-insensitive, prioritizes IDs and uses the first match. A tag lookup uses the first matched document. Use IDs when several objects share a label or tag.
-
-### Remote queries and diagnostics
-
-The native operations are `isReachable`, `isReachableById`, `isReachableByIdOrName`, `isReachableByTag`, `getStatus` and the GM-authorized `callHook`. For a reach query the requester and recipient must be viewing the same scene. The recipient evaluates the requesting user’s role. Foundry’s **Query User** permission applies when contacting another client.
-
-```js
-const api = game.modules.get("arms-reach").api;
-await api.whenReady;
-const result = await api.socket.executeAsGM("isReachableById", {
-    sceneId: canvas.scene.id,
-    tokenId: canvas.tokens.controlled[0].id,
-    target: canvas.scene.walls.find((wall) => wall.door > 0).id,
-    maxDistance: 10,
-});
-```
-
-Use `executeAsUser`, `executeAsGM`, `executeForUsers`, `executeForOthers` or `executeForEveryone` to select recipients. Existing macros using positional arguments can use the compatibility adapter at `api.socket.compat`. Use `api.ready`, `api.status`, `api.error` or `api.getStatus()` to inspect initialization. `await api.openSettings()` (also `api.open()`) opens the module’s client diagnostics.
+Use `game.modules.get("arms-reach").api` for local checks and `api.socket` for queries to other Foundry clients. The [API and socket reference](wiki/api.md) includes signatures, supported targets, return values, permissions and examples.
 
 ## Development
 
-Use Node.js 24 and run `npm ci`. Run `npm run check` to validate the source, formatting, tests and installable distribution. The build writes to `dist/arms-reach/`. See [the build guide](build/README.md) for watch mode, local linking and release preparation.
+Use Node.js 24 and run `npm ci`. Run `npm run check` to validate the source, formatting, tests and installable distribution. The build writes to `dist/arms-reach/`. See [the build guide](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/build/README.md) for watch mode, local linking and release preparation.
 
 This source targets Foundry VTT 14. The release workflow takes an explicit version with a matching dated entry in `CHANGELOG.md` and produces `module.zip` and `module.json`.
 
@@ -109,24 +86,15 @@ This source targets Foundry VTT 14. The release workflow takes an explicit versi
 
 ## Issues
 
-Any issues, bugs, or feature requests are always welcome to be reported directly to the [Issue Tracker](https://github.com/p4535992/foundryvtt-arms-reach/issues), or using the [Bug Reporter Module](https://foundryvtt.com/packages/bug-reporter/).
+Report bugs and feature requests in the [Arms Reach issue tracker](https://github.com/p4535992/foundryvtt-arms-reach/issues).
 
 ## License
 
 This package is under an [MIT license](LICENSE) and the [Foundry Virtual Tabletop Limited License Agreement for module development](https://foundryvtt.com/article/license/).
 
-## Credit
+## Credits
 
-Thanks to anyone who helps me with this code! I appreciate the user community's feedback on this project!
-
-- Foundry VTT discord community for always helping me out.
-
-- [Arms Reach Original](https://github.com/psyny/FoundryVTT/tree/master/ArmsReach) ty to [psyny](https://github.com/psyny)
-- [foundryvtt-stairways](https://gitlab.com/SWW13/foundryvtt-stairways) ty to [SWW13](https://gitlab.com/SWW13)
-- [foundryvtt-rangefinder](https://github.com/manuelVo/foundryvtt-rangefinder/tree/master) ty to [manuelVo](https://github.com/manuelVo)
-- [drag-ruler](https://github.com/manuelVo/foundryvtt-drag-ruler) ty to [manuelVo](https://github.com/manuelVo)
-- [range-overlay](https://github.com/Nazrax/fvtt-combat-range-overlay) ty to [Nazrax](https://github.com/Nazrax/)
-- [Rideable](https://github.com/Saibot393/Rideable) TY TO [Saibot393](https://github.com/Saibot393/)
-
-A very big thanks to [manuelVo](https://github.com/manuelVo), because i was to stupid to understand thing like measurement of Foundry by myself.
-A very big thanks to [Saibot393](https://github.com/Saibot393/), and his GeometricUtils class for token distance calculation.
+- psyny created the [original Arms Reach](https://github.com/psyny/FoundryVTT/tree/master/ArmsReach). Thanks to the Foundry VTT community for testing and feedback.
+- SWW13 maintains [Stairways](https://gitlab.com/SWW13/foundryvtt-stairways). Rui Pinheiro wrote the MIT-licensed libWrapper compatibility shim. The copyright and permission notice are included in [LICENSE](LICENSE).
+- manuelVo contributed measurement work through Rangefinder and Drag Ruler. Saibot393 contributed GeometricUtils and Rideable integration feedback. Token Attacher, Haxxer’s Item Piles and the community’s [grid distance discussion](https://stackoverflow.com/questions/30368632/calculate-distance-on-a-grid-between-2-points) informed earlier geometry work.
+- Historical features drew on Nazrax’s Range Overlay, EndlesNights’ Ambient Doors, Exitalterego’s Designer Doors and Designer Windows, matthewswar’s Sound Previewer, and wsaunders1014’s ShowDoorIcons. The League of Extraordinary FoundryVTT Developers provided type definitions for earlier versions.

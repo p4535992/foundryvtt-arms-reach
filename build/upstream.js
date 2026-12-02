@@ -3,13 +3,13 @@ import path from "node:path";
 import { parseArgs } from "node:util";
 import { PROJECT_ROOT, isMain } from "./config.js";
 
-const UPSTREAM_REPOSITORY = "p4535992/foundryvtt-module-template";
+import { validateRepository } from "./verify-package.js";
+
 const ALLOWED_FILES = new Set([
   ".github/workflows/check.yml",
   ".github/workflows/release.yml",
   "LICENSE",
   "README.md",
-  "THIRD_PARTY_NOTICES.md",
   "build/build.js",
   "build/check-dist.js",
   "build/check-source.js",
@@ -49,12 +49,7 @@ const ALLOWED_FILES = new Set([
 
 export function readUpstreamBaseline(filename = path.join(PROJECT_ROOT, "upstream.json")) {
   const baseline = JSON.parse(fs.readFileSync(filename, "utf8"));
-  if (
-    baseline.schemaVersion !== 1 ||
-    baseline.repository !== UPSTREAM_REPOSITORY ||
-    baseline.ref !== "main" ||
-    !Array.isArray(baseline.files)
-  ) {
+  if (baseline.schemaVersion !== 1 || baseline.ref !== "main" || !Array.isArray(baseline.files)) {
     throw new Error("Unsupported upstream baseline.");
   }
   const seen = new Set();
@@ -69,21 +64,26 @@ export function readUpstreamBaseline(filename = path.join(PROJECT_ROOT, "upstrea
   return baseline;
 }
 
-export async function compareUpstream({ baseline = readUpstreamBaseline(), fetchImplementation = fetch } = {}) {
+export async function compareUpstream({
+  repository,
+  baseline = readUpstreamBaseline(),
+  fetchImplementation = fetch,
+} = {}) {
+  validateRepository(repository);
   const token = process.env.GITHUB_TOKEN;
   const headers = {
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "foundryvtt-module-template-upstream-check",
+    "User-Agent": "foundry-module-source-check",
     ...(token ? { Authorization: "Bearer " + token } : {}),
   };
   const results = [];
   for (const file of baseline.files) {
-    if (!ALLOWED_FILES.has(file.path) || baseline.repository !== UPSTREAM_REPOSITORY || baseline.ref !== "main") {
+    if (!ALLOWED_FILES.has(file.path) || baseline.ref !== "main") {
       throw new Error("Upstream request is outside the approved file allowlist.");
     }
     const encodedPath = file.path.split("/").map(encodeURIComponent).join("/");
-    const url = "https://api.github.com/repos/" + UPSTREAM_REPOSITORY + "/contents/" + encodedPath + "?ref=main";
+    const url = "https://api.github.com/repos/" + repository + "/contents/" + encodedPath + "?ref=main";
     const response = await fetchImplementation(url, {
       headers,
       redirect: "error",
@@ -103,7 +103,7 @@ export async function compareUpstream({ baseline = readUpstreamBaseline(), fetch
       status: current.sha === file.gitBlobSha ? "unchanged" : "changed",
       previous: file.gitBlobSha,
       current: current.sha,
-      url: "https://github.com/" + UPSTREAM_REPOSITORY + "/blob/main/" + encodedPath,
+      url: "https://github.com/" + repository + "/blob/main/" + encodedPath,
     });
   }
   return results;
@@ -112,19 +112,21 @@ export async function compareUpstream({ baseline = readUpstreamBaseline(), fetch
 async function main() {
   const { values } = parseArgs({
     options: {
+      repository: { type: "string" },
       offline: { type: "boolean", default: false },
       json: { type: "boolean", default: false },
     },
   });
   const baseline = readUpstreamBaseline();
-  if (values.offline) {
+  if (values.offline || !values.repository) {
     console.log("Validated " + baseline.files.length + " upstream file baselines without network access.");
     return;
   }
-  const results = await compareUpstream({ baseline });
+  const repository = values.repository;
+  const results = await compareUpstream({ baseline, repository });
   if (values.json) console.log(JSON.stringify(results, null, 2));
   else {
-    console.log("Manual source-file comparison against " + UPSTREAM_REPOSITORY + " (main):");
+    console.log("Manual source-file comparison against " + repository + " (main):");
     for (const item of results) console.log(item.status.padEnd(10) + " " + item.path);
     console.log("No local files were modified. Review changed files before updating the baseline.");
   }

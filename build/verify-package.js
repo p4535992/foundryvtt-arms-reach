@@ -5,8 +5,8 @@ import { PROJECT_ROOT, getModuleDirectory, isMain } from "./config.js";
 import { assertArchivePath, decodeZip, MAX_UNCOMPRESSED_BYTES } from "./zip.js";
 
 const RUNTIME_DIRECTORIES = new Set(["assets", "lang", "styles", "templates", "scripts", "packs", "chunks", "wiki"]);
-const ROOT_FILES = new Set(["module.json", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md"]);
-const REQUIRED_FILES = ["module.json", "README.md", "CHANGELOG.md", "LICENSE", "THIRD_PARTY_NOTICES.md"];
+const ROOT_FILES = new Set(["module.json", "README.md", "CHANGELOG.md", "LICENSE"]);
+const REQUIRED_FILES = ["module.json", "README.md", "CHANGELOG.md", "LICENSE"];
 const CHANGE_CATEGORIES = new Set(["Added", "Changed", "Deprecated", "Removed", "Fixed", "Security"]);
 
 export function validateModuleId(id) {

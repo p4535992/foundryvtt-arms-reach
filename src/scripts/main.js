@@ -161,6 +161,12 @@ export const readyReach = async () => {
   }
 };
 
+// Foundry checks for a synchronous false result before it starts a drag.
+function refuseClick(event) {
+  event?.stopPropagation?.();
+  return false;
+}
+
 export let currentTokenForToken;
 let clickedToken;
 
@@ -176,16 +182,16 @@ export const TokenPrototypeOnClickLeft2Handler = function (wrapped, ...args) {
   if (!game.settings.get(CONSTANTS.MODULE_ID, "enableTokensIntegration")) return wrapped(...args);
   if (taggerModuleActive && !checkTaggerForAmrsreachForToken(this)) return wrapped(...args);
   const source = prior ?? getFirstPlayerTokenSelectedNo(this) ?? getFirstPlayerTokenNo(this);
-  if (!source && !game.user?.isGM) return;
+  if (!source && !game.user?.isGM) return refuseClick(args[0]);
   const reachable = TokensReach.globalInteractionDistance(source, this);
   if (source && (!game.user?.isGM || game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnTokens")))
     reselectTokenAfterInteraction(source);
-  if (reachable) return wrapped(...args);
+  return reachable ? wrapped(...args) : refuseClick(args[0]);
 };
 
 let currentTokenForNote = undefined;
 
-export const NotePrototypeOnClickLeft1Handler = async function (wrapped, ...args) {
+export const NotePrototypeOnClickLeft1Handler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
     let tokenSelected;
 
@@ -198,7 +204,7 @@ export const NotePrototypeOnClickLeft1Handler = async function (wrapped, ...args
   return wrapped(...args);
 };
 
-export const NotePrototypeOnClickLeft2Handler = async function (wrapped, ...args) {
+export const NotePrototypeOnClickLeft2Handler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableJournalsIntegration")) {
     const note = this;
     let tokenSelected;
@@ -227,13 +233,13 @@ export const NotePrototypeOnClickLeft2Handler = async function (wrapped, ...args
       currentTokenForNote = undefined;
       return wrapped(...args);
     }
-    const isInReach = await NotesReach.globalInteractionDistance(tokenSelected, note);
+    const isInReach = NotesReach.globalInteractionDistance(tokenSelected, note);
     if (!doNotReselectIfGM) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
       currentTokenForNote = undefined;
-      return;
+      return refuseClick(args[0]);
     }
     currentTokenForNote = undefined;
   } else {
@@ -242,7 +248,7 @@ export const NotePrototypeOnClickLeft2Handler = async function (wrapped, ...args
   return wrapped(...args);
 };
 
-export const DoorControlPrototypeOnMouseDownHandler = async function (wrapped, ...args) {
+export const DoorControlPrototypeOnMouseDownHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")) {
     const doorControl = this;
     let tokenSelected;
@@ -266,19 +272,19 @@ export const DoorControlPrototypeOnMouseDownHandler = async function (wrapped, .
       }
       return wrapped(...args);
     }
-    const isInReach = await DoorsReach.globalInteractionDistance(tokenSelected, doorControl, false);
+    const isInReach = DoorsReach.globalInteractionDistance(tokenSelected, doorControl, false);
     if (!doNotReselectIfGM) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      return;
+      return refuseClick(args[0]);
     }
   }
 
   return wrapped(...args);
 };
 
-export const DoorControlPrototypeOnRightDownHandler = async function (wrapped, ...args) {
+export const DoorControlPrototypeOnRightDownHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDoorsIntegration")) {
     const doorControl = this; //evt.currentTarget;
     let tokenSelected;
@@ -291,7 +297,7 @@ export const DoorControlPrototypeOnRightDownHandler = async function (wrapped, .
       if (game.user?.isGM) {
         return wrapped(...args);
       } else {
-        return;
+        return refuseClick(args[0]);
       }
     }
     // Check if no token is selected and you are the GM avoid the distance calculation
@@ -309,12 +315,12 @@ export const DoorControlPrototypeOnRightDownHandler = async function (wrapped, .
       }
       return wrapped(...args);
     }
-    const isInReach = await DoorsReach.globalInteractionDistance(tokenSelected, doorControl, true);
+    const isInReach = DoorsReach.globalInteractionDistance(tokenSelected, doorControl, true);
     if (!doNotReselectIfGM) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      return;
+      return refuseClick(args[0]);
     }
   }
   return wrapped(...args);
@@ -326,7 +332,7 @@ export const AmbientLightDrawLightSwitches = function (wrapped, ...args) {
     for (let lightSwitch of this.lightSwitches.children) {
       lightSwitch.off("mousedown");
       let oldMouseDown = lightSwitch._onMouseDown;
-      lightSwitch._onMouseDown = async function (event) {
+      lightSwitch._onMouseDown = function (event) {
         const light = this.light;
         let tokenSelected;
 
@@ -349,12 +355,12 @@ export const AmbientLightDrawLightSwitches = function (wrapped, ...args) {
           }
           return oldMouseDown.apply(this, [event]);
         }
-        const isInReach = await LightsReach.globalInteractionDistance(tokenSelected, light);
+        const isInReach = LightsReach.globalInteractionDistance(tokenSelected, light);
         if (!doNotReselectIfGM) {
           reselectTokenAfterInteraction(tokenSelected);
         }
         if (!isInReach) {
-          return;
+          return refuseClick(event);
         }
         return oldMouseDown.apply(this, [event]);
       };
@@ -363,7 +369,7 @@ export const AmbientLightDrawLightSwitches = function (wrapped, ...args) {
   }
 };
 
-export const AmbientLightPrototypeOnClickRightHandler = async function (wrapped, ...args) {
+export const AmbientLightPrototypeOnClickRightHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableLightsIntegration")) {
     const light = this;
     let tokenSelected;
@@ -387,18 +393,18 @@ export const AmbientLightPrototypeOnClickRightHandler = async function (wrapped,
       }
       return wrapped(...args);
     }
-    const isInReach = await LightsReach.globalInteractionDistance(tokenSelected, light);
+    const isInReach = LightsReach.globalInteractionDistance(tokenSelected, light);
     if (!doNotReselectIfGM) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      return;
+      return refuseClick(args[0]);
     }
   }
   return wrapped(...args);
 };
 
-export const AmbientSoundPrototypeOnClickRightHandler = async function (wrapped, ...args) {
+export const AmbientSoundPrototypeOnClickRightHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableSoundsIntegration")) {
     const sound = this;
     let tokenSelected;
@@ -422,18 +428,18 @@ export const AmbientSoundPrototypeOnClickRightHandler = async function (wrapped,
       }
       return wrapped(...args);
     }
-    const isInReach = await SoundsReach.globalInteractionDistance(tokenSelected, sound);
+    const isInReach = SoundsReach.globalInteractionDistance(tokenSelected, sound);
     if (!doNotReselectIfGM) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      return;
+      return refuseClick(args[0]);
     }
   }
   return wrapped(...args);
 };
 
-export const DrawingPrototypeOnClickLeftHandler = async function (wrapped, ...args) {
+export const DrawingPrototypeOnClickLeftHandler = function (wrapped, ...args) {
   if (game.settings.get(CONSTANTS.MODULE_ID, "enableDrawingsIntegration")) {
     const drawing = this;
     let tokenSelected;
@@ -459,12 +465,12 @@ export const DrawingPrototypeOnClickLeftHandler = async function (wrapped, ...ar
       }
       return wrapped(...args);
     }
-    const isInReach = await DrawingsReach.globalInteractionDistance(tokenSelected, drawing);
+    const isInReach = DrawingsReach.globalInteractionDistance(tokenSelected, drawing);
     if (!doNotReselectIfGM) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      return;
+      return refuseClick(args[0]);
     }
   }
   return wrapped(...args);
@@ -501,7 +507,7 @@ export const TilePrototypeOnClickLeftHandler = function (wrapped, ...args) {
       reselectTokenAfterInteraction(tokenSelected);
     }
     if (!isInReach) {
-      return;
+      return refuseClick(args[0]);
     }
   }
   return wrapped(...args);

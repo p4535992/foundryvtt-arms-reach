@@ -11,7 +11,7 @@ Prefer the npm aliases so the command interface remains independent of file plac
 | link.js           | `npm run link`                                                      | Link the built module to the configured Foundry Data directory                                |
 | foundry.js        | `npm run foundry -- --version 14`                                   | Start the selected local Foundry installation                                                 |
 | rename.js         | `npm run rename-module -- --help`                                   | Update three identity files and generated lockfile root metadata                              |
-| upstream.js       | `npm run upstream:check`                                            | Explicitly compare the reviewed upstream source files                                         |
+| upstream.js       | `npm run upstream:check`                                            | Validate file hashes offline, or compare with a repository using `-- --repository owner/name` |
 | check-source.js   | `npm run lint:json`                                                 | Validate JSON, literal identity constants, three-way version equality, and translation source |
 | build.js          | `npm run build` / `npm run dev` / `npm run watch` / `npm run stage` | Build the module using Vite                                                                   |
 | release.js        | `npm run release:prepare`                                           | Build and package a release in isolated staging                                               |

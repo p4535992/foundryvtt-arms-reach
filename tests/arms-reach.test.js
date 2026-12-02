@@ -6,6 +6,7 @@ import { MODULE_ID } from "../src/scripts/constants.js";
 import { registerKeyBindings } from "../src/scripts/reach-settings.js";
 import DistanceTools from "../src/scripts/lib/DistanceTools.js";
 import {
+  DrawingPrototypeOnClickLeftHandler,
   TokenPrototypeOnClickLeftHandler,
   TokenPrototypeOnClickLeft2Handler,
   readyReach,
@@ -241,7 +242,10 @@ test("a token double-click measures from the previous selection without requirin
   };
   const open = () => "sheet";
   TokenPrototypeOnClickLeftHandler.call(target, click);
-  assert.equal(TokenPrototypeOnClickLeft2Handler.call(target, open), undefined);
+  let stopped = false;
+  const event = { stopPropagation: () => (stopped = true) };
+  assert.equal(TokenPrototypeOnClickLeft2Handler.call(target, open, event), false);
+  assert.equal(stopped, true);
   tokens.controlled = [source];
   target.document.x = 150;
   TokenPrototypeOnClickLeftHandler.call(target, click);
@@ -318,4 +322,50 @@ test("players can use the door key and disabling either integration leaves the k
   enabled.clear();
   enabled.add("enableDoorsIntegration");
   assert.equal(binding.onDown(), false);
+});
+
+test("tile reach uses the bounds of its Foundry 14 shape on both sides of the anchor", () => {
+  const parent = { dimensions: { distancePixels: 20, distance: 5 } };
+  const tile = {
+    documentName: "Tile",
+    parent,
+    x: 800,
+    y: 700,
+    width: 100,
+    height: 100,
+    shape: { bounds: { x: 750, y: 650, width: 100, height: 100 } },
+  };
+  const token = { documentName: "Token", parent, x: 550, y: 650, width: 1, height: 1 };
+  const options = { closestPoint: true, includez: false };
+  assert.equal(DistanceTools.canInteract(token, tile, 5, options), true);
+  token.x = 951;
+  assert.equal(DistanceTools.canInteract(tile, token, 5, options), false);
+});
+
+test("a drawing click is refused or forwarded before the canvas pointer event returns", (t) => {
+  const parent = { dimensions: { distancePixels: 20, distance: 5 } };
+  const doc = { documentName: "Drawing", parent, x: 400, y: 0, shape: { width: 100, height: 100 }, getFlag: () => 0 };
+  const source = { id: "hero", document: { documentName: "Token", parent, x: 0, y: 0, width: 1, height: 1 } };
+  const tokens = { controlled: [source], placeables: [source], ownedTokens: [source] };
+  installGlobals(t, {
+    game: {
+      user: { id: "player", isGM: false },
+      modules: new Map(),
+      i18n: { localize: (key) => key, format: (key) => key },
+      settings: {
+        get: (_id, key) => (key === "drawingInteractionMeasurement" ? 5 : key === "enableDrawingsIntegration"),
+      },
+    },
+    canvas: { tokens, scene: parent },
+  });
+  const calls = [];
+  const event = { stopPropagation: () => calls.push("stopped") };
+  const wrapped = () => {
+    calls.push("forwarded");
+    return "selected";
+  };
+  assert.equal(DrawingPrototypeOnClickLeftHandler.call({ document: doc }, wrapped, event), false);
+  doc.x = 100;
+  assert.equal(DrawingPrototypeOnClickLeftHandler.call({ document: doc }, wrapped, event), "selected");
+  assert.deepEqual(calls, ["stopped", "forwarded"]);
 });

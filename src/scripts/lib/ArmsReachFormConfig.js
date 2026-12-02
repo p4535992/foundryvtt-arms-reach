@@ -9,7 +9,6 @@ const sheetClasses = new Set([
   "LightConfig",
   "WallConfig",
   "AmbientSoundConfig",
-  "MeasuredTemplateConfig",
   "NoteConfig",
   "StairwayConfig",
 ]);

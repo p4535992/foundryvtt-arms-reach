@@ -55,6 +55,18 @@ export default class DistanceTools {
    * @returns {object}					containing the x, y, width, height, and rotation information (if available, undefined otherwise)
    */
   static xyData(ObjectDoc) {
+    const scene = ObjectDoc.parent;
+    const xyScale = 1 / (scene?.dimensions?.distancePixels || 1);
+    // Foundry 14 positions tiles at their texture anchor. Its shape supplies the world-space bounds.
+    const bounds = ObjectDoc.documentName === "Tile" && ObjectDoc.shape?.bounds;
+    if (bounds) {
+      return {
+        x: (bounds.x + bounds.width / 2) * xyScale,
+        y: (bounds.y + bounds.height / 2) * xyScale,
+        width: bounds.width * xyScale,
+        height: bounds.height * xyScale,
+      };
+    }
     let data = {};
 
     if (ObjectDoc.c?.length === 4) {
@@ -76,13 +88,9 @@ export default class DistanceTools {
       }
     }
 
-    let Scene = ObjectDoc.parent;
-
-    let xyScale = 1 / (Scene?.dimensions?.distancePixels || 1);
     if (ObjectDoc.c?.length === 4) data.segment = Array.from(ObjectDoc.c, (value) => value * xyScale);
-    let sizeScale = (ObjectDoc.documentName === "Token" ? Scene?.dimensions?.distance : xyScale) ?? 1; //tokens need a different size scale factor
+    let sizeScale = (ObjectDoc.documentName === "Token" ? scene?.dimensions?.distance : xyScale) ?? 1; //tokens need a different size scale factor
     let adjustxyz = !["Wall", "Note", "Stairway"].includes(ObjectDoc.documentName); //some document already use the middle point for xyz
-    // TODO check for tile and drawing ??
     for (let key of ["x", "y"]) {
       data[key] = data[key] * xyScale;
 

@@ -15,6 +15,3 @@ foundryconfig.json
 
 # Preserve the attributed third-party shim's layout during upstream comparison.
 src/scripts/lib/libwrapper-shim.js
-
-# Keep the existing Arms Reach wiki outside the template migration.
-wiki/

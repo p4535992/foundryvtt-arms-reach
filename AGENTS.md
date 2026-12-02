@@ -10,7 +10,7 @@
 - Keep lifecycle handlers small and make asynchronous readiness explicit.
 - Keep libWrapper optional. Do not enable demonstration patches in a fresh starter.
 - Use English for documentation, comments, workflow labels, and source translations.
-- Preserve the existing Arms Reach wiki separately from template updates. Keep all Node.js development, build, and release scripts in `build/`.
+- Keep the Arms Reach API reference in wiki/api.md and link it from the README. Keep all Node.js development, build, and release scripts in `build/`.
 - Keep package, source-manifest, and literal constant versions synchronized; the initial project version is `14.0.0`.
 - Preserve the ModuleApi readiness contract and public paths `game.modules.get(MODULE_ID).api` and, after readiness, `game.modules.get(MODULE_ID).socket`. The canonical service is `.api.socket`.
 - Guard the runtime socket alias and preserve the boolean core manifest flag in source and serialization. Never overwrite an unknown accessor; record a real Foundry smoke test before claiming compatibility.

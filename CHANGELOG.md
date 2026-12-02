@@ -2,13 +2,24 @@
 
 ## [Unreleased]
 
+### Added
+
+- Document local reach checks, native socket queries and the macro compatibility API in [the API reference](wiki/api.md).
+
+### Fixed
+
+- Resolve canvas reach checks during the pointer event so a refused click cannot start a drag.
+- Measure tiles from the bounds of their anchored Foundry 14 shape. Show the per-object range editor on targets that use it.
+
 ### Changed
 
-- Adopt the Foundry 14 module template, including its native queries, development tools and release workflows.
+- Adopt native Foundry 14 queries, development tools and release workflows.
 
 - Add a localized range editor to supported configuration sheets, with a dedicated tab on tabbed sheets and a field inside the scrollable body on single-page sheets.
 - Measure reach to the full wall segment and fix grid interval conversion, nearest-door keyboard interaction and door elevation checks.
 - Apply token and stairway checks consistently, preserve the original source token on double-click and handle missing macro targets.
+
+## Previous versions
 
 ### 14.0.0 (BETA)
 
@@ -61,7 +72,7 @@
 
 ### 2.4.0 [BREAKING CHANGES]
 
-- Ty to [Saibot393](https://github.com/Saibot393/) for a better and cleaner math calculation
+- Improve the distance calculation.
 - Major cleanup of the code
 - Removed many feature in favor of others modules
 - Add keybinding for the 'e' button for interact with a door
@@ -223,7 +234,7 @@
 
 ### 2.1.9
 
-- Big update of the distance calculation, based on the work done from [Haxxer](https://github.com/fantasycalendar) on the module [Item Piles](https://github.com/fantasycalendar/FoundryVTT-ItemPiles)
+- Update the distance calculation between tokens and placeable objects.
 - Bug fix [Can "reach" further to the east](https://github.com/p4535992/foundryvtt-arms-reach/issues/28)
 - Bug fix [[BUG] Token centers and placeable centers not consistent in Foundry - needs to be adjusted in module](https://github.com/p4535992/foundryvtt-arms-reach/issues/35)
 
@@ -237,7 +248,7 @@
 
 ### 2.1.6
 
-- Add [CHANGELOGS & CONFLICTS](https://github.com/theripper93/libChangelogs) hooks for better management of the conflicts
+- Add hooks for reporting changelog entries and module conflicts.
 - add `isReachableByIdOrName` on the api
 
 ### 2.1.5
@@ -330,7 +341,7 @@
 
 ### 2.0.0 [BREAKING CHANGES]
 
-- Integration with [drag-ruler](https://github.com/manuelVo/foundryvtt-drag-ruler) ty to [manuelVo](https://github.com/manuelVo) version 1.8.1
+- Add support for distance measurements from an external movement ruler.
 - Many bug fix
 - Clean up of the code
 
@@ -396,10 +407,10 @@
 
 ### 1.1.2
 
-- Removed [Ambient Doors](https://github.com/EndlesNights/ambientdoors) ty to [EndlesNights](https://github.com/EndlesNights)
-- Removed [Sound Previewer](https://github.com/matthewswar/foundry-vtt-sound-previewer) ty to [matthewswar](https://github.com/matthewswar)
-- Removed [Designer Windows](https://github.com/Exitalterego/designerwindows) ty to [Exitalterego](https://github.com/Exitalterego)
-- Removed [showdooricons](https://github.com/wsaunders1014/showdooricons) ty to [wsaunders1014](https://github.com/wsaunders1014)
+- Remove bundled ambient door sounds.
+- Remove the bundled sound previewer.
+- Remove custom window artwork.
+- Remove the bundled door-icon toggle.
 
 ### 1.1.1
 
@@ -408,7 +419,7 @@
 ### 1.1.0 [BREAKING CHANGES]
 
 - Compatibility for foundryvtt 0.8.6
-- Removed desinger doors implementation use instead [Designer Doors](https://github.com/Exitalterego/designerdoors) ty to [Exitalterego](https://github.com/Exitalterego)
+- Remove the built-in door artwork editor.
 -
 
 ### 1.0.14
@@ -425,11 +436,11 @@
 
 ### 1.0.11
 
-- FInalized first integrations with [foundryvtt-stairways](https://gitlab.com/SWW13/foundryvtt-stairways)
+- Finalize the stairway teleport integration.
 
 ### 1.0.10
 
-- (Experimental) Integrations with [foundryvtt-stairways](https://gitlab.com/SWW13/foundryvtt-stairways)
+- Add experimental support for stairway teleports.
 
 ### 1.0.9
 
@@ -439,19 +450,19 @@
 
 ### 1.0.8 (Breaking Version)
 
-- Add filepicker for Song of Ambient Door
-- Add a customize (rewrite almost everything) version of the project [Designer Doors](https://github.com/Exitalterego/designerdoors) ty to [Exitalterego](https://github.com/Exitalterego)
-- Bug fix: If Ambient door is disable and Arm reach is enable the sound is Broken ???
+- Add a file picker for ambient door sounds.
+- Add customizable door artwork.
+- Fix door sounds when ambient audio is disabled.
 - Bug fix: Add more internationalization (not finished yet)
 - Add new checkin for manage multi feature all togheter
-- Add filepicker for Image of Designer Doors
-- Add a customized version of the project [Sound Previewer](https://github.com/matthewswar/foundry-vtt-sound-previewer) ty to [matthewswar](https://github.com/matthewswar)
+- Add a file picker for door artwork.
+- Add a custom sound previewer.
 - Add a mechanism of hide and seek for on module settings when feature are enabled or disabled
-- Try to integrate a customize version of module [ShowDoorIcons](https://github.com/p4535992/ShowDoorIcons) by myself
+- Add an experimental door-icon toggle.
 
 ### 1.0.7
 
-- Add preview to sound file [Sound Previewer](https://github.com/matthewswar/foundry-vtt-sound-previewer) ty to [matthewswar](https://github.com/matthewswar)
+- Add sound-file previews.
 
 ### 1.0.6
 
@@ -461,7 +472,7 @@
 
 - Bug fixing for 'e' keyboard event
 - Add Internationalization
-- The sound of the door is bugged i solved by integratig the module [Ambient Doors](https://github.com/EndlesNights/ambientdoors) ty to [EndlesNights](https://github.com/EndlesNights)
+- Fix door audio playback.
 
 ### 1.0.4
 
@@ -471,7 +482,7 @@
 
 ### 1.0.3
 
-- Converted the project on typescript and Bootstrapped with League of Extraordinary FoundryVTT Developers [foundry-vtt-types](https://github.com/League-of-Foundry-Developers/foundry-vtt-types).
+- Convert the project to TypeScript and add Foundry type definitions.
 - Some minor bug fix
 
 ### 1.0.2

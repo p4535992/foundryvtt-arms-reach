@@ -14,7 +14,6 @@ export function getReachContext(userId, token) {
 }
 
 /**
- * @href https://stackoverflow.com/questions/30368632/calculate-distance-on-a-grid-between-2-points
  * @param doorControl or placeable
  * @param charCenter
  * @returns
@@ -51,7 +50,7 @@ export const computeDistanceBetweenCoordinates = function (armsreachData, select
 };
 
 /**
- * Get center from the tokenAttacher module
+ * Get the geometric center of a placeable
  */
 export const getCenter = function (placeableObject, grid = {}) {
   const objData = placeableObject.document ? placeableObject.document : placeableObject;
@@ -100,7 +99,7 @@ export const getTokenCenter = function (token) {
 };
 
 /**
- * Get token shape center from dragRuler module
+ * Calculate the occupied grid shape for a token
  */
 function getTokenShape(token) {
   let scene = canvas.scene;
@@ -152,7 +151,7 @@ function getTokenShape(token) {
   }
 }
 /**
- * Get token shape center from dragRuler module
+ * Determine the size of a token on a hex grid
  */
 function _getHexTokenSize(token) {
   const size = token.document.width;
@@ -162,7 +161,7 @@ function _getHexTokenSize(token) {
   return size;
 }
 /**
- * Get token shape center from dragRuler module
+ * Resolve the alternate hex orientation for this token size
  */
 function _getAltOrientationFlagForToken(token, size) {
   const hexSizeSupport = game.modules.get("hex-size-support")?.api;
