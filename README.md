@@ -8,6 +8,8 @@
 
 ![GitHub all releases](https://img.shields.io/github/downloads/p4535992/foundryvtt-arms-reach/total?style=for-the-badge)
 
+### If you want to buy me a coffee [![alt-text](https://img.shields.io/badge/-Patreon-%23ff424d?style=for-the-badge)](https://www.patreon.com/p4535992)
+
 Arms Reach checks how far a player’s token can reach when interacting with objects on the Foundry canvas. Doors work immediately after activation. A GM can turn on other object types, change their ranges and override the range of an individual object.
 
 ## Install and configure
