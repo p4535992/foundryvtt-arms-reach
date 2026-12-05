@@ -10,7 +10,21 @@
 
 ### If you want to buy me a coffee [![alt-text](https://img.shields.io/badge/-Patreon-%23ff424d?style=for-the-badge)](https://www.patreon.com/p4535992)
 
-Arms Reach checks how far a player’s token can reach when interacting with objects on the Foundry canvas. Doors work immediately after activation. A GM can turn on other object types, change their ranges and override the range of an individual object.
+## Summary
+
+Arms Reach adds configurable proximity checks to interactions on the Foundry VTT canvas, allowing GMs to prevent characters from interacting with objects beyond their reach while preserving Foundry's native permissions and behavior. Door checks are enabled by default; other object types can be enabled individually to suit the world's needs.
+
+## Features
+
+- **Distance-based interactions:** Restrict interactions with doors, tokens, map notes, drawings, tiles, ambient lights and ambient sounds.
+- **Configurable reach:** Set default distances for each supported object type and override them on individual objects.
+- **Quick door interaction:** Open or close the nearest visible door within reach using a configurable keybinding (default: E).
+- **Token selection and ownership:** Support controlled tokens, owned-token fallback, optional ownership checks and token reselection.
+- **GM controls:** Configure per-category GM bypasses, failed-interaction notifications and a world-wide reach toggle.
+- **Geometry and elevation:** Measure distances between object footprints and wall segments in scene units, with vertical separation and optional elevation checks.
+- **Optional integrations:** Support Stairways, Tagger-based object filtering, elevation data from Levels and Wall Height, and libWrapper compatibility.
+- **Macro and socket API:** Perform local or remote reach checks, including checks against ordinary walls and legacy measured templates.
+- **Localization and diagnostics:** Includes six translations, client debug settings and a GM settings reset menu.
 
 ## Install and configure
 
