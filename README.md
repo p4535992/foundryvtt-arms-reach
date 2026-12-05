@@ -28,6 +28,14 @@ For the complete and most up-to-date guide, including installation, configuratio
 - **Macro and socket API:** Perform local or remote reach checks, including checks against ordinary walls and legacy measured templates.
 - **Localization and diagnostics:** Includes six translations, client debug settings and a GM settings reset menu.
 
+## How to use it and Documentation
+
+For the complete and most up-to-date guide, see the [official README on GitHub](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/README.md).
+
+## API
+
+All information about the API can be found here: [API](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/wiki/api/api.md).
+
 ## Install and configure
 
 1. In Foundry Setup, open **Add-on Modules → Install Module**. Search for **Arms Reach** or paste the [release manifest](https://github.com/p4535992/foundryvtt-arms-reach/releases/latest/download/module.json) into **Manifest URL**.
@@ -92,7 +100,7 @@ These checks used Foundry 14.371, D&D5e 6.1.2 and separate GM and player clients
 
 ## Macro and socket API
 
-Use `game.modules.get("arms-reach").api` for local checks and `api.socket` for queries to other Foundry clients. The [API and socket reference](wiki/api.md) includes signatures, supported targets, return values, permissions and examples.
+Use `game.modules.get("arms-reach").api` for local checks and `api.socket` for queries to other Foundry clients. The [API and socket reference](wiki/api/api.md) includes signatures, supported targets, return values, permissions and examples.
 
 ## Development
 
