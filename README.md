@@ -36,6 +36,10 @@ For the complete and most up-to-date guide, see the [official README on GitHub](
 
 All information about the API can be found here: [API](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/wiki/api/api.md).
 
+## Issues
+
+Report bugs and feature requests in the [Arms Reach issue tracker](https://github.com/p4535992/foundryvtt-arms-reach/issues).
+
 ## Install and configure
 
 1. In Foundry Setup, open **Add-on Modules → Install Module**. Search for **Arms Reach** or paste the [release manifest](https://github.com/p4535992/foundryvtt-arms-reach/releases/latest/download/module.json) into **Manifest URL**.
@@ -109,10 +113,6 @@ Use Node.js 24 and run `npm ci`. Run `npm run check` to validate the source, for
 This source targets Foundry VTT 14. The release workflow takes an explicit version with a matching dated entry in `CHANGELOG.md` and produces `module.zip` and `module.json`.
 
 ## [Changelog](./CHANGELOG.md)
-
-## Issues
-
-Report bugs and feature requests in the [Arms Reach issue tracker](https://github.com/p4535992/foundryvtt-arms-reach/issues).
 
 ## License
 
