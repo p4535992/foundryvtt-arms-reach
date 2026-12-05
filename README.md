@@ -14,6 +14,8 @@
 
 Arms Reach adds configurable proximity checks to interactions on the Foundry VTT canvas, allowing GMs to prevent characters from interacting with objects beyond their reach while preserving Foundry's native permissions and behavior. Door checks are enabled by default; other object types can be enabled individually to suit the world's needs.
 
+For the complete and most up-to-date guide, including installation, configuration, usage and API documentation, see the [official project README on GitHub](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/README.md).
+
 ## Features
 
 - **Distance-based interactions:** Restrict interactions with doors, tokens, map notes, drawings, tiles, ambient lights and ambient sounds.
