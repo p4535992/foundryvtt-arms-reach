@@ -46,7 +46,7 @@ Report bugs and feature requests in the [Arms Reach issue tracker](https://githu
 2. Launch the world, open **Manage Modules**, enable **Arms Reach** and reload.
 3. In **Configure Settings → Arms Reach**, enable the interactions you want and choose their maximum distances. Reload clients after changing which integrations are active. Distances use the scene’s units, such as feet or metres.
 
-This branch targets Foundry VTT 14. The installer uses the latest published release. A checkout of this branch can be built and linked to a local Foundry installation with the development tools below.
+The installer uses the latest published release. A checkout of this branch can be built and linked to a local Foundry installation with the development tools below.
 
 ## Interactions and defaults
 
@@ -110,7 +110,7 @@ Use `game.modules.get("arms-reach").api` for local checks and `api.socket` for q
 
 Use Node.js 24 and run `npm ci` to install dependencies and enable Prettier on staged files before each local commit. Run `npm run check` to validate the source, formatting, tests and installable distribution. Generate TypeScript declarations with `npm run types` or the searchable HTML developer reference with `npm run docs`. The build writes to `dist/arms-reach/`. See [the build guide](https://github.com/p4535992/foundryvtt-arms-reach/blob/main/build/README.md) for watch mode, local linking and release preparation.
 
-This source targets Foundry VTT 14. The release workflow takes an explicit version with a matching dated entry in `CHANGELOG.md` and produces `module.zip` and `module.json`.
+The release workflow takes an explicit version with a matching dated entry in `CHANGELOG.md` and produces `module.zip` and `module.json`.
 
 ### Source and API conventions
 
