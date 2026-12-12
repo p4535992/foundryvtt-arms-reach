@@ -38,7 +38,7 @@ All information about the API can be found here: [API](https://github.com/p45359
 
 ## Issues
 
-Report bugs and feature requests in the [Arms Reach issue tracker](https://github.com/p4535992/foundryvtt-arms-reach/issues).
+To report a bug or request a feature, visit the project’s [GitHub Issues page](https://github.com/p4535992/foundryvtt-arms-reach/issues) and search for similar issues. If you don’t find a match, select **New issue**.
 
 ## Install and configure
 
