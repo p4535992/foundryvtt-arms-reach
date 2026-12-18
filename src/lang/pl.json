@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "arms-reach": {
     "placeableRange": {
       "label": "Zasięg interakcji",
       "hint": "W jednostkach sceny. Wartość 0 oznacza zasięg ustawiony dla tego typu obiektu."

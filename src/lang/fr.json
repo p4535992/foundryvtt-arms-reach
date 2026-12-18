@@ -1,5 +1,5 @@
 {
-  "__MODULE_ID__": {
+  "arms-reach": {
     "placeableRange": {
       "label": "Portée d’interaction",
       "hint": "En unités de scène. La valeur 0 utilise la portée définie pour ce type d’objet."

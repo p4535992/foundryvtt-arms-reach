@@ -10,7 +10,6 @@ Prefer the npm aliases so the command interface remains independent of file plac
 | packs.js          | `npm run pack` / `npm run unpack`                                   | Compile or extract declared compendiums                                                       |
 | link.js           | `npm run link`                                                      | Link the built module to the configured Foundry Data directory                                |
 | foundry.js        | `npm run foundry -- --version 14`                                   | Start the selected local Foundry installation                                                 |
-| rename.js         | `npm run rename-module -- --help`                                   | Update three identity files and generated lockfile root metadata                              |
 | upstream.js       | `npm run upstream:check`                                            | Validate file hashes offline, or compare with a repository using `-- --repository owner/name` |
 | check-source.js   | `npm run lint:json`                                                 | Validate JSON, literal identity constants, three-way version equality, and translation source |
 | build.js          | `npm run build` / `npm run dev` / `npm run watch` / `npm run stage` | Build the module using Vite                                                                   |
@@ -30,17 +29,11 @@ Run `npm ci` with Node.js 24 to install the pinned development tools.
 
 Use typed JSDoc parameters and return values for new callable interfaces. Shared runtime types live in `src/scripts/types.js` and packaging types in `build/types.js`. Import these with JSDoc `@import` so they introduce no runtime dependency. Like Foundry’s JavaScript sources, the project uses `allowJs`, `declaration` and `emitDeclarationOnly` for declaration generation. The normal module build and release ZIP contain executable JavaScript. The generated developer files stay in the checkout.
 
-## Rename or version a module
+## Module identity and translations
 
-```sh
-npm run rename-module -- --id example-module --title "Example Module" --version 14.0.0 --repository your-account/example-module --dry-run
-```
+Keep `src/module.json`, `package.json`, and `src/scripts/constants.js` in sync. After changing package metadata, refresh the lockfile. Record release changes in the changelog.
 
-Remove `--dry-run` to apply the planned change. The authored targets are exactly `src/module.json`, `package.json`, and `src/scripts/constants.js`. The utility also refreshes generated root metadata in `package-lock.json`. Repository URLs change only when `--repository` is supplied.
-
-Each of `MODULE_ID`, `MODULE_TITLE`, and `MODULE_VERSION` must have one exported string-literal declaration. Computed or missing declarations fail before writes. The tool updates structured metadata and those literal declarations; it does not rewrite language JSON, styles, assets, unrelated code, documentation, changelog history, or upstream provenance.
-
-Build-time translation-root transformation and Sass injection carry the identity into generated resources. After a rename, rebuild and relink the module. Maintain the dated changelog entry separately before releasing a new version.
+Use `arms-reach` as the root key in every `src/lang/*.json` file. Build, watch, and hot reload validate the keys and copy each file unchanged.
 
 ## Work with one compendium
 

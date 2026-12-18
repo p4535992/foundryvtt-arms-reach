@@ -65,10 +65,6 @@
       "gitBlobSha": "36fd281c62319aab648461534717450f4e2a17a2"
     },
     {
-      "path": "build/rename.js",
-      "gitBlobSha": "5cde6ee7e41dc930e3fbc0fbe594196024e68d15"
-    },
-    {
       "path": "build/verify-package.js",
       "gitBlobSha": "b34833fda77e8213db188d29fcba314c9d57715e"
     },
@@ -209,8 +205,8 @@
       ]
     },
     {
-      "localPaths": ["build/identity.js", "build/rename.js"],
-      "decision": "Original validation of the three authored identity files, structural language-root transformation, and targeted renaming with generated lockfile metadata."
+      "localPaths": ["build/identity.js", "build/check-source.js"],
+      "decision": "Check the manifest, package and constants together. Validate translation keys against the manifest ID and copy catalogs unchanged."
     },
     {
       "localPaths": ["src/scripts/socket/socketlib-proxy.js", "wiki/api.md"],
