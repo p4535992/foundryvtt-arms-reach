@@ -2,7 +2,7 @@
 
 ## Local setup
 
-Use Node.js 24 and run `npm ci` to install dependencies and enable Prettier on staged files before each local commit. Run `npm run check` to validate the source, formatting, tests and installable distribution. Generate TypeScript declarations with `npm run types` or the searchable HTML developer reference with `npm run docs`. The build writes to `dist/arms-reach/`. See [the build guide](../build/README.md) for watch mode, local linking and release preparation.
+Use Node.js from `.nvmrc` and the npm version in the `packageManager` field of `package.json`. Run `npm ci` to install dependencies and enable Prettier on staged files before each local commit. Run `npm run check` to validate the source, formatting, tests and installable distribution. Generate TypeScript declarations with `npm run types` or the searchable HTML developer reference with `npm run docs`. The build writes to `dist/arms-reach/`. See [the build guide](../build/README.md) for watch mode, local linking and release preparation.
 
 The release workflow takes an explicit version with a matching dated entry in `CHANGELOG.md` and produces `module.zip` and `module.json`.
 
