@@ -480,6 +480,21 @@ test("the unified reach query resolves descriptors, reports reasons and stays si
   assert.equal(door.reason, "reachable");
   assert.equal(door.targetType, "Wall");
 
+  const otherScene = { id: "elsewhere" };
+  const foreignToken = { ...source.document, parent: otherScene };
+  const foreignDoor = { ...wallDocument, parent: otherScene };
+  otherScene.walls = [foreignDoor];
+  for (const mode of ["rules", "geometry"]) {
+    assert.equal(moduleApi.checkReach(foreignToken, target, { mode }).reason, "scene-mismatch");
+  }
+  assert.equal(moduleApi.isReachable({ document: foreignToken }, target), false);
+  assert.equal(moduleApi.findTarget(foreignToken), undefined);
+  assert.deepEqual(moduleApi.findTarget({ id: foreignDoor.id }, { scene: otherScene }), {
+    document: foreignDoor,
+    placeable: undefined,
+    type: "Wall",
+  });
+
   assert.equal(moduleApi.checkReach(source, { tag: "lever" }).reason, "tagging-unavailable");
   game.modules.set("tagger", { active: true });
   installGlobals(t, { Tagger: { getByTag: (tag) => (tag === "lever" ? [target] : []) } });
@@ -492,6 +507,11 @@ test("the unified reach query resolves descriptors, reports reasons and stays si
   });
   assert.deepEqual(moduleApi.findTarget("TARGET"), { document: target.document, placeable: target, type: "Token" });
   assert.equal(moduleApi.findTarget({ id: "missing" }), undefined);
+  t.mock.method(globalThis.Tagger, "getByTag", (_tag, options) => {
+    assert.equal(options.sceneId, otherScene.id);
+    return [foreignDoor];
+  });
+  assert.equal(moduleApi.findTarget({ tag: "lever" }, { scene: otherScene }).document, foreignDoor);
 
   tokens.controlled = [source, target];
   assert.equal(moduleApi.checkReach(source, target).reason, "multiple-selected");

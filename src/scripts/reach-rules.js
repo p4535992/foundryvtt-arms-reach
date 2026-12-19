@@ -8,7 +8,7 @@
 import { checkElevation, getCharacterName, isRealNumber } from "./lib/lib.js";
 import { getReachContext, getFirstPlayerToken, interactionFailNotification } from "./arms-reach-helper.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/logger.js";
+import Logger from "./lib/reach-logger.js";
 import DistanceTools from "./lib/distance-tools.js";
 
 /**

@@ -17,7 +17,7 @@ import { WallsReach } from "./walls-reach.js";
 import { interactionFailNotification } from "./arms-reach-helper.js";
 import { checkElevation, getCharacterName } from "./lib/lib.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/logger.js";
+import Logger from "./lib/reach-logger.js";
 import DistanceTools from "./lib/distance-tools.js";
 
 const reachByType = {
@@ -289,6 +289,8 @@ const API = {
    * @returns {boolean}
    */
   isReachable(token, placeableObject, maxDistance = 0, useGrid = false, userId = undefined) {
+    const sourceSceneId = DistanceTools.documentof(token)?.parent?.id;
+    if (sourceSceneId && sourceSceneId !== canvas.scene?.id) return false;
     const doc = DistanceTools.documentof(placeableObject);
     if (!doc || (doc.parent?.id && doc.parent.id !== canvas.scene?.id)) return false;
     if (doc.documentName === "Wall") {
@@ -476,7 +478,7 @@ const API = {
       );
     }
     if (source?.documentName === "Token") {
-      return globalThis.canvas?.tokens?.placeables?.find((token) => token.id === source.id) ?? source;
+      return globalThis.canvas?.tokens?.placeables?.find((token) => token.document === source) ?? source;
     }
     if (source?.document?.documentName === "Token") return source;
     return null;
@@ -501,7 +503,7 @@ const API = {
     }
     if (typeof query.tag === "string") {
       if (!game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active) return { reason: "tagging-unavailable" };
-      const matches = globalThis.Tagger?.getByTag(query.tag, { caseInsensitive: true }) || [];
+      const matches = globalThis.Tagger?.getByTag(query.tag, { caseInsensitive: true, sceneId: scene.id }) || [];
       if (!matches.length) return { reason: "target-not-found" };
       const document = DistanceTools.documentof(matches[0]);
       if (!document) return { reason: "unsupported-target" };
@@ -528,9 +530,10 @@ const API = {
   _placeableForDocument(document, scene, provided) {
     const type = document.documentName;
     if (document.parent?.id && document.parent.id !== scene?.id) {
-      return { document, type, reason: "scene-mismatch" };
+      return { type, reason: "scene-mismatch" };
     }
-    if (type === "Wall") {
+    const viewed = globalThis.canvas?.scene === scene;
+    if (viewed && type === "Wall") {
       const door = globalThis.canvas?.controls?.doors?.children?.find((control) => control.wall?.id === document.id);
       if (door) return { document, placeable: door, type };
       if (provided?.wall) return { document, placeable: provided, type };
@@ -538,7 +541,6 @@ const API = {
     const entry = reachByType[type];
     if (!entry) return { document, type, reason: "unsupported-target" };
     const [layer] = entry;
-    const viewed = globalThis.canvas?.scene === scene;
     const placeable =
       (viewed ? globalThis.canvas[layer]?.placeables?.find((object) => object.id === document.id) : undefined) ??
       (provided?.document ? provided : undefined);
