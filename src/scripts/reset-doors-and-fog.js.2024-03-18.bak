@@ -1,4 +1,4 @@
-import Logger from "./lib/Logger.js";
+import Logger from "./lib/logger.js";
 
 // Adds menu option to Scene Nav and Directory
 Hooks.on("getSceneNavigationContext", (html, contextOptions) => {

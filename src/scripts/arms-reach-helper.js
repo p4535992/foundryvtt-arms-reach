@@ -7,7 +7,7 @@
 
 import { getTokenHeightPatched } from "./lib/lib.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/reach-logger.js";
+import Logger from "./lib/logger.js";
 
 // A remote query has an explicit source token. The recipient's token selection
 // and GM privileges must not change the requesting player's reach.

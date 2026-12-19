@@ -17,7 +17,7 @@ import { WallsReach } from "./walls-reach.js";
 import { interactionFailNotification } from "./arms-reach-helper.js";
 import { checkElevation, getCharacterName } from "./lib/lib.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/reach-logger.js";
+import Logger from "./lib/logger.js";
 import DistanceTools from "./lib/distance-tools.js";
 
 const reachByType = {

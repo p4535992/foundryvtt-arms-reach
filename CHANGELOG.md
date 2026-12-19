@@ -2,8 +2,11 @@
 
 ## [Unreleased]
 
+## [14.0.2] - 2026-12-19
+
 ### Added
 
+- Add `api.canReachToken` for silent token reach previews in other modules.
 - Add `api.canReach`, `api.checkReach` and `api.findTarget` for silent, options-based reach queries that accept target descriptors and report the decision reason and measured distance.
 - Add an optional `silent` flag to every reach policy so previews never post interaction notifications.
 
@@ -11,20 +14,13 @@
 
 - Document the unified reach queries as the recommended entry point for other modules in `wiki/api/api.md`, now the only API reference file.
 - Rename the files under `src/` to lowercase kebab-case names and update every import, manifest path and documentation reference.
+- The release workflow checks the dated changelog entry before installing dependencies and explains how to fix invalid or missing notes in the run summary.
 
 ### Fixed
 
 - Package only runtime files from `src/` and compiled packs. Keep the wiki, tests and repository documents out of the module ZIP.
-
-## [14.0.2] - 2026-12-19
-
-### Added
-
-- Add `api.canReachToken` for silent token reach previews in other modules.
-
-### Changed
-
-- The release workflow checks the dated changelog entry before installing dependencies and explains how to fix invalid or missing notes in the run summary.
+- Use the lowercase `logger.js` path consistently so the module builds on case-sensitive filesystems.
+- Resolve tokens, door controls and Tagger matches in the requested scene when different scenes reuse the same document ID.
 
 ## [14.0.1] - 2026-12-02
 
