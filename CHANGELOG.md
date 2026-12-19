@@ -12,6 +12,10 @@
 - Document the unified reach queries as the recommended entry point for other modules in `wiki/api/api.md`, now the only API reference file.
 - Rename the files under `src/` to lowercase kebab-case names and update every import, manifest path and documentation reference.
 
+### Fixed
+
+- Package only runtime files from `src/` and compiled packs. Keep the wiki, tests and repository documents out of the module ZIP.
+
 ## [14.0.2] - 2026-12-19
 
 ### Added
