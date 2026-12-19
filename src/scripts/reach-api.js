@@ -3,7 +3,7 @@
  * @module
  */
 
-/** @import { ReachDocument, ReachScene, ReachTarget, ReachToken } from "./types.js" */
+/** @import { ReachDocument, ReachEvaluation, ReachOptions, ReachResult, ReachScene, ReachTarget, ReachToken, ResolvedTarget, TargetQuery } from "./types.js" */
 
 import { DoorsReach } from "./DoorsReach.js";
 import { DrawingsReach } from "./DrawingsReach.js";
@@ -46,6 +46,110 @@ const API = {
     if (source.document.parent !== canvas.scene || target.document.parent !== canvas.scene) return false;
     if (source.document.documentName !== "Token" || target.document.documentName !== "Token") return false;
     return TokensReach.globalInteractionDistance(source, target, maxDistance, useGrid, undefined, true);
+  },
+
+  /**
+   * Preview whether a source token can reach a target without interaction notifications.
+   * @param {ReachToken | ReachDocument | string | null} source - Rendered token, token document or token ID. Null uses the configured selection fallback.
+   * @param {TargetQuery} target - Target object, lookup string or descriptor on the viewed scene.
+   * @param {ReachOptions} [options] - Range overrides, caller identity and evaluation mode.
+   * @returns {boolean} Whether the target is within reach.
+   */
+  canReach(source, target, options = {}) {
+    return this.checkReach(source, target, options).reachable;
+  },
+
+  /**
+   * Evaluate reach and return the decision with its reason and measured distance. The check stays silent unless notifications are requested.
+   * @param {ReachToken | ReachDocument | string | null} source - Rendered token, token document or token ID. Null uses the configured selection fallback.
+   * @param {TargetQuery} target - Target object, lookup string or descriptor on the viewed scene.
+   * @param {ReachOptions} [options] - Range overrides, caller identity and evaluation mode.
+   * @returns {ReachResult} The reach decision, its reason and the measured separation.
+   */
+  checkReach(source, target, options = {}) {
+    const { maxDistance = 0, useGrid = false, userId = undefined, mode = "rules", notify = false, silent } = options;
+    const shouldNotify = notify === true || silent === false;
+    const modeValue = mode === "geometry" ? "geometry" : "rules";
+    const result = {
+      reachable: false,
+      mode: modeValue,
+      reason: "canvas-not-ready",
+      distance: undefined,
+      maxDistance: undefined,
+      useGrid: Boolean(useGrid),
+      targetType: undefined,
+      tokenId: undefined,
+    };
+    if (!globalThis.canvas?.ready || !globalThis.canvas?.scene) return result;
+    const scene = globalThis.canvas.scene;
+
+    let token = null;
+    if (source != null) {
+      token = this._resolveSourceToken(source);
+      if (!token) return { ...result, reason: "source-not-found" };
+      const sourceDocument = DistanceTools.documentof(token);
+      if (sourceDocument?.parent?.id && sourceDocument.parent.id !== scene.id) {
+        return { ...result, reason: "scene-mismatch" };
+      }
+    } else if (modeValue === "geometry") {
+      return { ...result, reason: "source-not-found" };
+    }
+    result.tokenId = DistanceTools.documentof(token)?.id ?? undefined;
+
+    const resolved = this._resolveTarget(target, scene);
+    result.targetType = resolved.type;
+    if (!resolved.document) return { ...result, reason: resolved.reason ?? "target-not-found" };
+    if (resolved.reason) return { ...result, reason: resolved.reason };
+
+    if (modeValue === "geometry") {
+      if (!DistanceTools.documentof(token)) return { ...result, reason: "source-not-found" };
+      const geometryTarget = resolved.placeable ?? resolved.document;
+      if (game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault")) {
+        const res = checkElevation(token, geometryTarget);
+        if (!res) return { ...result, reason: "elevation", maxDistance };
+      }
+      const distance = DistanceTools.measure(geometryTarget, token, {
+        closestPoint: true,
+        includez: true,
+        useGrid: useGrid,
+      });
+      if (distance === undefined) return { ...result, reason: "unsupported-target", maxDistance };
+      const reachable = distance <= maxDistance;
+      return {
+        ...result,
+        reachable,
+        reason: reachable ? "reachable" : "out-of-range",
+        distance,
+        maxDistance,
+      };
+    }
+
+    if (resolved.type === "Wall" && resolved.placeable?.wall) {
+      const evaluation = DoorsReach.evaluate(token, resolved.placeable, { maxDistance, useGrid, userId });
+      if (shouldNotify) DoorsReach.notify(evaluation);
+      return this._toReachResult(result, evaluation);
+    }
+    const entry = reachByType[resolved.type];
+    if (!entry) return { ...result, reason: "unsupported-target" };
+    if (!resolved.placeable) return { ...result, reason: "target-not-found" };
+    const [, reach] = entry;
+    const evaluation = reach.evaluate(token, resolved.placeable, { maxDistance, useGrid, userId });
+    if (shouldNotify) reach.notify(evaluation);
+    return this._toReachResult(result, evaluation);
+  },
+
+  /**
+   * Resolve a target descriptor to its document and rendered object on the viewed scene.
+   * @param {TargetQuery} query - Target object, lookup string or descriptor.
+   * @param {{scene?: ReachScene}} [options] - Scene whose embedded documents are searched.
+   * @returns {{document: ReachDocument, placeable: ReachTarget | undefined, type: string} | undefined} The resolved target, or undefined when it cannot be resolved.
+   */
+  findTarget(query, options = {}) {
+    const scene = options.scene ?? globalThis.canvas?.scene;
+    if (!scene) return undefined;
+    const resolved = this._resolveTarget(query, scene);
+    if (!resolved.document) return undefined;
+    return { document: resolved.document, placeable: resolved.placeable, type: resolved.type };
   },
 
   /**
@@ -357,6 +461,105 @@ const API = {
       );
       if (match) return match;
     }
+  },
+
+  /**
+   * Resolve a rendered token, token document or token ID on the viewed scene.
+   * @param {ReachToken | ReachDocument | string} source - Source supplied by the caller.
+   * @returns {ReachToken | ReachDocument | null}
+   */
+  _resolveSourceToken(source) {
+    if (typeof source === "string") {
+      return (
+        globalThis.canvas?.tokens?.placeables?.find((token) => token.id === source || token.document?.id === source) ??
+        null
+      );
+    }
+    if (source?.documentName === "Token") {
+      return globalThis.canvas?.tokens?.placeables?.find((token) => token.id === source.id) ?? source;
+    }
+    if (source?.document?.documentName === "Token") return source;
+    return null;
+  },
+
+  /**
+   * Resolve a target descriptor or object on the viewed scene.
+   * @param {TargetQuery} query - Target object, lookup string or descriptor.
+   * @param {ReachScene} scene - Scene whose embedded documents are searched.
+   * @returns {ResolvedTarget}
+   */
+  _resolveTarget(query, scene) {
+    if (query == null) return { reason: "target-not-found" };
+    if (typeof query === "string") {
+      const document = this._retrieveFromIdOrName(this._getObjectsFromScene(scene), query);
+      return document ? this._placeableForDocument(document, scene) : { reason: "target-not-found" };
+    }
+    if (typeof query !== "object") return { reason: "unsupported-target" };
+    if (query.documentName || query.document || query.wall?.document) {
+      const document = DistanceTools.documentof(query);
+      return document ? this._placeableForDocument(document, scene, query) : { reason: "unsupported-target" };
+    }
+    if (typeof query.tag === "string") {
+      if (!game.modules.get(CONSTANTS.TAGGER_MODULE_ID)?.active) return { reason: "tagging-unavailable" };
+      const matches = globalThis.Tagger?.getByTag(query.tag, { caseInsensitive: true }) || [];
+      if (!matches.length) return { reason: "target-not-found" };
+      const document = DistanceTools.documentof(matches[0]);
+      if (!document) return { reason: "unsupported-target" };
+      return this._placeableForDocument(document, scene, matches[0]);
+    }
+    if (typeof query.id === "string") {
+      const document = this._getObjectsFromScene(scene).find((object) => object.id === query.id);
+      return document ? this._placeableForDocument(document, scene) : { reason: "target-not-found" };
+    }
+    if (typeof query.name === "string") {
+      const document = this._retrieveFromIdOrName(this._getObjectsFromScene(scene), query.name);
+      return document ? this._placeableForDocument(document, scene) : { reason: "target-not-found" };
+    }
+    return { reason: "unsupported-target" };
+  },
+
+  /**
+   * Locate the rendered object evaluated for an embedded document.
+   * @param {ReachDocument} document - Embedded document of the target.
+   * @param {ReachScene} scene - Scene that owns the lookup.
+   * @param {ReachTarget} [provided] - Object supplied by the caller, used when it is already rendered.
+   * @returns {ResolvedTarget}
+   */
+  _placeableForDocument(document, scene, provided) {
+    const type = document.documentName;
+    if (document.parent?.id && document.parent.id !== scene?.id) {
+      return { document, type, reason: "scene-mismatch" };
+    }
+    if (type === "Wall") {
+      const door = globalThis.canvas?.controls?.doors?.children?.find((control) => control.wall?.id === document.id);
+      if (door) return { document, placeable: door, type };
+      if (provided?.wall) return { document, placeable: provided, type };
+    }
+    const entry = reachByType[type];
+    if (!entry) return { document, type, reason: "unsupported-target" };
+    const [layer] = entry;
+    const viewed = globalThis.canvas?.scene === scene;
+    const placeable =
+      (viewed ? globalThis.canvas[layer]?.placeables?.find((object) => object.id === document.id) : undefined) ??
+      (provided?.document ? provided : undefined);
+    return { document, placeable, type };
+  },
+
+  /**
+   * Combine the query envelope with a policy evaluation.
+   * @param {ReachResult} result - Query fields resolved before the evaluation.
+   * @param {ReachEvaluation} evaluation - Result returned by a target policy.
+   * @returns {ReachResult}
+   */
+  _toReachResult(result, evaluation) {
+    return {
+      ...result,
+      reachable: evaluation.reachable,
+      reason: evaluation.reason,
+      distance: evaluation.distance,
+      maxDistance: evaluation.range,
+      tokenId: DistanceTools.documentof(evaluation.token)?.id ?? result.tokenId,
+    };
   },
 };
 

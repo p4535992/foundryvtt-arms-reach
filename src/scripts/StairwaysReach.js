@@ -3,16 +3,45 @@
  * @module
  */
 
-/** @import { Placeable, ReachDocument, ReachToken } from "./types.js" */
+/** @import { Placeable, ReachDocument, ReachEvaluation, ReachPolicy, ReachToken } from "./types.js" */
 
-import { checkElevation, getCharacterName, isRealNumber } from "./lib/lib.js";
-import { getReachContext, getFirstPlayerToken, interactionFailNotification } from "./ArmsReachHelper.js";
+import { evaluateReach, notifyReachFailure } from "./reach-rules.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/Logger.js";
-import DistanceTools from "./lib/DistanceTools.js";
+
+/** Stairway settings and messages. @type {ReachPolicy} */
+const policy = {
+  settingKey: "stairwayInteractionMeasurement",
+  gmSettingKey: "globalInteractionDistanceForGMOnStairways",
+  notInReachKey: "stairwaysNotInReach",
+  notInReachForKey: "stairwaysNotInReachFor",
+  rangeOf: (target) =>
+    target?.document?.getFlag?.(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) ||
+    target?.getFlag?.(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) ||
+    target?.flags?.[CONSTANTS.MODULE_ID]?.[CONSTANTS.FLAGS.RANGE],
+};
 
 /** Reach policy for stairways. */
 export const StairwaysReach = {
+  /**
+   * Evaluate the configured stairways range, object override and GM selection rules.
+   * @param {ReachToken | null} selectedToken
+   * @param {Placeable | ReachDocument} targetPlaceableObject
+   * @param {{maxDistance?: number, useGrid?: boolean, userId?: string}} [options]
+   * @returns {ReachEvaluation}
+   */
+  evaluate: function (selectedToken, targetPlaceableObject, options = {}) {
+    return evaluateReach(policy, selectedToken, targetPlaceableObject, options);
+  },
+
+  /**
+   * Show the interactive feedback for a failed evaluation.
+   * @param {ReachEvaluation} evaluation
+   * @returns {void}
+   */
+  notify: function (evaluation) {
+    notifyReachFailure(policy, evaluation);
+  },
+
   /**
    * Apply the configured stairways range, object override and GM selection rules.
    * @param {ReachToken | null} selectedToken
@@ -20,6 +49,7 @@ export const StairwaysReach = {
    * @param {number} [maxDistance]
    * @param {boolean} [useGrid]
    * @param {string} [userId]
+   * @param {boolean} [silent] - Suppress feedback while previewing the same reach rules.
    * @returns {boolean}
    */
   globalInteractionDistance: function (
@@ -28,95 +58,11 @@ export const StairwaysReach = {
     maxDistance = 0,
     useGrid = false,
     userId = undefined,
+    silent = false,
   ) {
-    const { isGM, selectedCount } = getReachContext(userId, selectedToken);
-    // Check if no token is selected and you are the GM avoid the distance calculation
-    if (
-      (selectedCount === 0 && isGM) ||
-      (!game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnStairways") && isGM)
-    ) {
-      return true;
-    }
-    if (selectedCount > 1) {
-      if (isGM) {
-        return true;
-      }
-      interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
-      return false;
-    }
-
-    if (!selectedToken) {
-      selectedToken = getFirstPlayerToken();
-    }
-    if (!selectedToken) {
-      if (isGM) {
-        return true;
-      } else {
-        return false;
-      }
-    }
-    // Sets the global maximum interaction distance
-    let globalInteraction =
-      maxDistance && isRealNumber(maxDistance) && maxDistance > 0
-        ? maxDistance
-        : game.settings.get(CONSTANTS.MODULE_ID, "stairwayInteractionMeasurement");
-    let range =
-      //foundry.utils.getProperty(targetPlaceableObject, `flags.${CONSTANTS.MODULE_ID}.${CONSTANTS.FLAGS.RANGE}`) || 0;
-      targetPlaceableObject?.document?.getFlag(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || // Placeable object with .document
-      targetPlaceableObject?.getFlag?.(CONSTANTS.MODULE_ID, CONSTANTS.FLAGS.RANGE) || // Document instance with .getFlag()
-      targetPlaceableObject?.flags?.[CONSTANTS.MODULE_ID]?.[CONSTANTS.FLAGS.RANGE] || // Raw data object from hooks
-      0;
-    globalInteraction = range > 0 ? range : globalInteraction;
-    // Global interaction distance control. Replaces prototype function of Stairways. Danger...
-    // if (globalInteraction > 0) {
-    // Check distance
-    //let character:Token = getFirstPlayerToken();
-    if (
-      !isGM ||
-      (isGM &&
-        // && game.settings.get(CONSTANTS.MODULE_ID, 'globalInteractionDistanceForGM')
-        game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnStairways"))
-    ) {
-      if (!selectedToken) {
-        interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.noCharacterSelectedForStairway`));
-        return false;
-      } else {
-        if (game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault")) {
-          const res = checkElevation(selectedToken, targetPlaceableObject);
-          if (!res) {
-            Logger.warn(`The token '${selectedToken.name}' is not on the elevation range of this placeable object`);
-            return false;
-          }
-        }
-
-        const canInteractB = DistanceTools.canInteract(targetPlaceableObject, selectedToken, globalInteraction, {
-          closestPoint: true,
-          includez: true,
-          useGrid: useGrid,
-        });
-        if (!canInteractB) {
-          const tokenName = getCharacterName(selectedToken);
-          if (tokenName) {
-            interactionFailNotification(
-              Logger.i18nFormat(`${CONSTANTS.MODULE_ID}.stairwaysNotInReachFor`, {
-                tokenName: tokenName,
-              }),
-            );
-          } else {
-            interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.stairwaysNotInReach`));
-          }
-        }
-        return canInteractB;
-        // END MOD ABD 4535992
-      }
-    } else if (isGM) {
-      // DO NOTHING
-      return true;
-    }
-    return false;
-    // } else {
-    //     return false;
-    // }
+    const evaluation = StairwaysReach.evaluate(selectedToken, targetPlaceableObject, { maxDistance, useGrid, userId });
+    if (!silent) StairwaysReach.notify(evaluation);
+    return evaluation.reachable;
   },
 };
 

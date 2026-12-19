@@ -303,6 +303,24 @@ export default class DistanceTools {
   }
 
   /**
+   * Measure the separation of two objects in scene units or grid intervals.
+   * @param {ReachTarget} object1
+   * @param {ReachTarget} object2
+   * @param {DistanceOptions} [settings]
+   * @returns {number | undefined}
+   */
+  static measure(object1, object2, settings = { closestPoint: false, includez: true, useGrid: false }) {
+    let calculatedDistance = DistanceTools.distancebetween(object1, object2, settings);
+    if (settings.useGrid) {
+      const scene = DistanceTools.documentof(object1)?.parent ?? canvas.scene;
+      const units = scene?.grid?.distance ?? scene?.dimensions?.distance;
+      if (!(units > 0)) return undefined;
+      calculatedDistance = Math.floor(calculatedDistance / units) + 1;
+    }
+    return calculatedDistance;
+  }
+
+  /**
    * Compare measured separation to the supplied range in scene units or grid intervals.
    * @param {ReachTarget} object1
    * @param {ReachTarget} object2
@@ -311,13 +329,7 @@ export default class DistanceTools {
    * @returns {boolean}
    */
   static canInteract(object1, object2, distance, settings = { closestPoint: false, includez: true, useGrid: false }) {
-    let calculatedDistance = DistanceTools.distancebetween(object1, object2, settings);
-    if (settings.useGrid) {
-      const scene = DistanceTools.documentof(object1)?.parent ?? canvas.scene;
-      const units = scene?.grid?.distance ?? scene?.dimensions?.distance;
-      if (!(units > 0)) return false;
-      calculatedDistance = Math.floor(calculatedDistance / units) + 1;
-    }
-    return calculatedDistance <= distance;
+    const measured = DistanceTools.measure(object1, object2, settings);
+    return measured !== undefined && measured <= distance;
   }
 }

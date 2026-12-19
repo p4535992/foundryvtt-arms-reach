@@ -2,8 +2,11 @@
 
 Use the local API to decide whether a token can reach something on the viewed scene. A socket query asks another Foundry client to evaluate an action. Use the returned boolean to decide whether to open a sheet, toggle a door or run another interaction. Foundry still enforces the user's permissions when a macro opens a sheet or updates a document.
 
+Other modules should start with the [unified reach queries](#unified-reach-queries): `api.canReach`, `api.checkReach` and `api.findTarget`. The `isReachable*` methods remain available for compatibility.
+
 - [Get the API](#get-the-api) and [use its types in an editor](#type-information-for-macros)
 - [Module status and settings](#module-status-and-settings)
+- [Unified reach queries](#unified-reach-queries) for other modules
 - [Local distance checks](#local-distance-checks), [universal measurements](#universal-measurements) and [asynchronous positional methods](#asynchronous-positional-methods)
 - [Native socket queries](#native-socket-queries) and [built-in actions](#built-in-actions)
 - [Register an integration action](#register-an-integration-action), [compatibility adapter](#compatibility-adapter), [service lifecycle](#service-lifecycle) and [internal helpers](#internal-helpers)
@@ -103,6 +106,81 @@ const settingsWindow = await api.openSettings();
 console.log(settingsWindow.id);
 ```
 
+## Unified reach queries
+
+These three methods are the recommended entry point for other modules. They accept an options object, resolve lookup descriptors, stay silent unless notifications are requested and apply the same rules as the interactive integrations. The older `isReachable*` methods remain available for compatibility.
+
+### `api.canReach`
+
+**Signature** · `api.canReach(source, target, options = {})`
+
+Return whether `source` can reach `target` on the viewed scene.
+
+| Argument  | Type and meaning                                                                                                               |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| `source`  | Rendered token, token document or token ID. `null` uses the configured selection and owned-token fallback.                     |
+| `target`  | Rendered placeable, embedded document, door control, lookup string (ID or name) or descriptor `{ id }`, `{ name }`, `{ tag }`. |
+| `options` | Optional object described in [query options](#query-options).                                                                  |
+
+**Returns** · Synchronous `boolean`. Unresolved targets, foreign scenes and disabled integrations give `false`.
+
+```js
+if (api.canReach(source, { name: "Lever" }, { maxDistance: 10 })) await target.actor?.sheet.render({ force: true });
+```
+
+### `api.checkReach`
+
+**Signature** · `api.checkReach(source, target, options = {})`
+
+Evaluate the same query and return the decision with its reason and measured separation.
+
+**Returns** · An object with these fields.
+
+| Field         | Value                                                                                                                                                                                                                                        |
+| ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `reachable`   | Boolean decision.                                                                                                                                                                                                                            |
+| `mode`        | `"rules"` or `"geometry"`.                                                                                                                                                                                                                   |
+| `reason`      | `"reachable"`, `"gm-bypass"`, `"out-of-range"`, `"elevation"`, `"no-token"`, `"multiple-selected"`, `"target-not-found"`, `"source-not-found"`, `"scene-mismatch"`, `"unsupported-target"`, `"tagging-unavailable"` or `"canvas-not-ready"`. |
+| `distance`    | Measured separation in scene units, or in grid intervals when `useGrid` is true. Omitted when no measurement ran.                                                                                                                            |
+| `maxDistance` | Effective range applied by the evaluation. Omitted for GM bypass and unresolved selections.                                                                                                                                                  |
+| `useGrid`     | Whether grid intervals were measured.                                                                                                                                                                                                        |
+| `targetType`  | Document type of the resolved target, such as `"Token"` or `"Wall"`.                                                                                                                                                                         |
+| `tokenId`     | Embedded ID of the resolved source token.                                                                                                                                                                                                    |
+
+```js
+const result = api.checkReach(source, { tag: "lever" });
+if (!result.reachable) console.log(result.reason, result.distance, result.maxDistance);
+```
+
+### `api.findTarget`
+
+**Signature** · `api.findTarget(query, options = {})`
+
+Resolve a lookup string or descriptor to the embedded document and rendered object used by the reach rules.
+
+| Argument  | Type and meaning                                                                                                              |
+| --------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `query`   | Lookup string (ID, name, label, text or journal entry ID), descriptor `{ id }`, `{ name }`, `{ tag }`, or an existing object. |
+| `options` | Optional object. `scene` selects the scene whose embedded documents are searched; defaults to the viewed scene.               |
+
+**Returns** · `{ document, placeable, type }`, or `undefined` when the target cannot be resolved.
+
+```js
+const lever = api.findTarget({ tag: "lever" });
+console.log(lever?.type, lever?.placeable?.id);
+```
+
+### Query options
+
+| Option        | Type and meaning                                                                                                                                           |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `maxDistance` | Optional number, default `0`. A positive value overrides the configured range; a positive per-target flag still takes precedence in `"rules"` mode.        |
+| `useGrid`     | Optional boolean, default `false`. Measure grid intervals instead of scene units.                                                                          |
+| `userId`      | Optional string, default current user. Foundry user whose selection and GM rules apply in `"rules"` mode.                                                  |
+| `mode`        | Optional string, default `"rules"`. `"rules"` applies the target rules and world settings; `"geometry"` measures raw geometry like `isReachableUniversal`. |
+| `notify`      | Optional boolean, default `false`. Set to `true` to show the interactive failure message.                                                                  |
+| `silent`      | Optional boolean, default `true`. Set to `false` to show the interactive failure message.                                                                  |
+
 ## Local distance checks
 
 These four methods apply the target type's rules. Supported types are token, map note, ambient light, ambient sound, drawing, tile, wall and stairway. A wall with a rendered door control uses the door rules. The target must belong to the viewed scene and be available on its canvas layer. Macros can call these methods independently of the automatic click-integration toggles.
@@ -113,7 +191,7 @@ With `useGrid = false`, distance is in scene units. With `true`, the count is `M
 
 ### `api.canReachToken`
 
-Use `api.canReachToken(source, target, maxDistance = 0, useGrid = false)` to preview a token interaction in a picker or overlay. Pass two rendered tokens on the viewed scene. The result uses the same range, elevation, selection and GM rules as `isReachable` for tokens. Repeated calls return a boolean without posting interaction warnings.
+Use `api.canReachToken(source, target, maxDistance = 0, useGrid = false)` to preview a token interaction in a picker or overlay. Pass two rendered tokens on the viewed scene. The result uses the same range, elevation, selection and GM rules as `isReachable` for tokens. Repeated calls return a boolean without posting interaction warnings. `api.canReach` accepts the same query for every supported target type.
 
 ### `api.isReachable`
 

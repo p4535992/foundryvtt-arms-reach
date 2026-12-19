@@ -4,7 +4,7 @@
  */
 
 /** @import { moduleApi } from "../../.generated/types/src/scripts/api.js" */
-/** @import { ReachToken, ReachDocument, ModuleStatus, UserResults } from "../../.generated/types/src/scripts/types.js" */
+/** @import { ReachToken, ReachDocument, ModuleStatus, UserResults, ReachResult, ResolvedTarget } from "../../.generated/types/src/scripts/types.js" */
 
 /**
  * Verify that a consumer gets the same public signatures before and after readiness.
@@ -31,6 +31,14 @@ export async function checkMacroTypes(installed, token, target, userId) {
   const statuses = await api.socket.executeForEveryone("getStatus");
   /** @type {void} */
   const broadcast = await api.socket.compat.executeForOthers("getStatus");
+  /** @type {boolean} */
+  const unified = api.canReach(token, target, { maxDistance: 5, useGrid: false, mode: "rules" });
+  /** @type {ReachResult} */
+  const detailed = api.checkReach(token, { name: "target" }, { mode: "geometry", notify: false });
+  /** @type {ResolvedTarget | undefined} */
+  const found = api.findTarget({ id: "target" });
+  /** @type {boolean} */
+  const viaTag = api.canReach(token, { tag: "lever" }, { userId });
 
   // @ts-expect-error IDs passed to local lookup are strings.
   api.isReachableById(token, 17);
@@ -38,5 +46,20 @@ export async function checkMacroTypes(installed, token, target, userId) {
   await api.socket.executeAsGM("isReachable", { target: "target" });
   // @ts-expect-error useGrid is boolean even on the compatibility overload.
   await api.socket.executeAsGM("isReachable", token, target, 5, "yes");
-  return { local, universal, positional, remote, legacy, status, statuses, broadcast };
+  // @ts-expect-error Only the documented reach modes are accepted.
+  api.checkReach(token, target, { mode: "invalid" });
+  return {
+    local,
+    universal,
+    positional,
+    remote,
+    legacy,
+    status,
+    statuses,
+    broadcast,
+    unified,
+    detailed,
+    found,
+    viaTag,
+  };
 }

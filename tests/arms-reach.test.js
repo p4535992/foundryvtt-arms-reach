@@ -362,6 +362,158 @@ test("tile reach uses the bounds of its Foundry 14 shape on both sides of the an
   assert.equal(DistanceTools.canInteract(tile, token, 5, options), false);
 });
 
+test("the unified reach query resolves descriptors, reports reasons and stays silent by default", (t) => {
+  const gm = { id: "gm", isGM: true, active: true };
+  const player = { id: "player", isGM: false, active: true };
+  const users = new Map([
+    [gm.id, gm],
+    [player.id, player],
+  ]);
+  const scene = { id: "scene", dimensions: { distancePixels: 20, distance: 5 }, grid: { distance: 5 } };
+  function makeToken(id, x) {
+    const document = {
+      id,
+      name: id,
+      documentName: "Token",
+      parent: scene,
+      x,
+      y: 0,
+      width: 1,
+      height: 1,
+      elevation: 0,
+      getFlag: () => 0,
+    };
+    return { document, id, name: id };
+  }
+  const source = makeToken("source", 0);
+  const target = makeToken("target", 300);
+  const placeables = [source, target];
+  scene.tokens = placeables.map((token) => token.document);
+  const wallDocument = { id: "door", documentName: "Wall", parent: scene, c: [0, 0, 0, 100], getFlag: () => 0 };
+  const doorControl = { wall: { id: wallDocument.id, document: wallDocument } };
+  scene.walls = [wallDocument];
+  const templateDocument = { id: "area", documentName: "Template", parent: scene };
+  scene.templates = [templateDocument];
+  const tokens = { placeables, controlled: [source], get: (id) => placeables.find((token) => token.id === id) };
+  const settings = {
+    tokenInteractionMeasurement: 5,
+    doorInteractionMeasurement: 5,
+    notificationsInteractionFail: true,
+  };
+  const notifications = [];
+  const game = {
+    user: player,
+    users,
+    modules: new Map(),
+    i18n: { format: (key) => key, localize: (key) => key },
+    settings: {
+      get: (_id, key) => settings[key] ?? false,
+    },
+  };
+  installGlobals(t, {
+    game,
+    ui: { notifications: { warn: (message) => notifications.push(message), info() {}, error() {} } },
+    canvas: {
+      ready: true,
+      scene,
+      tokens,
+      controls: { doors: { children: [doorControl] } },
+      walls: { placeables: [] },
+    },
+  });
+  t.mock.method(console, "warn", () => {});
+
+  // Silent by default: the query never reads the notification setting.
+  const get = game.settings.get;
+  const reads = t.mock.method(game.settings, "get", (id, key) => {
+    assert.notEqual(key, "notificationsInteractionFail", "a preview must never notify");
+    return get(id, key);
+  });
+  assert.equal(moduleApi.canReach(source, target), false);
+  assert.equal(moduleApi.canReach(source, target, { maxDistance: 10 }), true);
+  assert.equal(moduleApi.canReach(source.id, { name: "TARGET" }, { maxDistance: 10 }), true);
+  assert.equal(moduleApi.canReach(source.document, { id: target.id }, { maxDistance: 10 }), true);
+  reads.mock.restore();
+
+  const outOfRange = moduleApi.checkReach(source, target);
+  assert.equal(outOfRange.reachable, false);
+  assert.equal(outOfRange.reason, "out-of-range");
+  assert.equal(outOfRange.distance, 10);
+  assert.equal(outOfRange.maxDistance, 5);
+  assert.equal(outOfRange.mode, "rules");
+  assert.equal(outOfRange.useGrid, false);
+  assert.equal(outOfRange.targetType, "Token");
+  assert.equal(outOfRange.tokenId, "source");
+
+  const reachable = moduleApi.checkReach(source, target, { maxDistance: 10 });
+  assert.equal(reachable.reachable, true);
+  assert.equal(reachable.reason, "reachable");
+  assert.equal(reachable.maxDistance, 10);
+
+  const grid = moduleApi.checkReach(source, target, { useGrid: true, maxDistance: 3 });
+  assert.equal(grid.reachable, true);
+  assert.equal(grid.distance, 3);
+  assert.equal(grid.useGrid, true);
+
+  const geometry = moduleApi.checkReach(source, target, { mode: "geometry", maxDistance: 10 });
+  assert.equal(geometry.reachable, true);
+  assert.equal(geometry.reason, "reachable");
+  assert.equal(geometry.distance, 10);
+  assert.equal(geometry.maxDistance, 10);
+  assert.equal(moduleApi.checkReach(source, target, { mode: "geometry", maxDistance: 9 }).reason, "out-of-range");
+
+  assert.equal(moduleApi.checkReach(source, { id: "missing" }).reason, "target-not-found");
+  assert.equal(moduleApi.checkReach(source, templateDocument).reason, "unsupported-target");
+  assert.equal(moduleApi.checkReach(source, templateDocument).targetType, "Template");
+  assert.equal(
+    moduleApi.checkReach(source, { ...target.document, parent: { id: "elsewhere" } }).reason,
+    "scene-mismatch",
+  );
+  assert.equal(moduleApi.checkReach("missing-token", target).reason, "source-not-found");
+  assert.equal(
+    moduleApi.checkReach({ ...source, document: { ...source.document, parent: { id: "elsewhere" } } }, target).reason,
+    "scene-mismatch",
+  );
+
+  const door = moduleApi.checkReach(source, { id: wallDocument.id });
+  assert.equal(door.reachable, true);
+  assert.equal(door.reason, "reachable");
+  assert.equal(door.targetType, "Wall");
+
+  assert.equal(moduleApi.checkReach(source, { tag: "lever" }).reason, "tagging-unavailable");
+  game.modules.set("tagger", { active: true });
+  installGlobals(t, { Tagger: { getByTag: (tag) => (tag === "lever" ? [target] : []) } });
+  assert.equal(moduleApi.checkReach(source, { tag: "lever" }, { maxDistance: 10 }).reachable, true);
+  assert.equal(moduleApi.checkReach(source, { tag: "absent" }).reason, "target-not-found");
+  assert.deepEqual(moduleApi.findTarget({ tag: "lever" }), {
+    document: target.document,
+    placeable: target,
+    type: "Token",
+  });
+  assert.deepEqual(moduleApi.findTarget("TARGET"), { document: target.document, placeable: target, type: "Token" });
+  assert.equal(moduleApi.findTarget({ id: "missing" }), undefined);
+
+  tokens.controlled = [source, target];
+  assert.equal(moduleApi.checkReach(source, target).reason, "multiple-selected");
+  tokens.controlled = [];
+  assert.equal(moduleApi.checkReach(null, target).reason, "no-token");
+  game.user = gm;
+  assert.equal(moduleApi.checkReach(source, target).reason, "gm-bypass");
+  game.user = player;
+  tokens.controlled = [source];
+
+  const notified = moduleApi.checkReach(source, target, { notify: true });
+  assert.equal(notified.reachable, false);
+  assert.equal(notifications.length, 1);
+  assert.match(notifications[0], /tokensNotInReachFor/u);
+  moduleApi.checkReach(source, target, { silent: false });
+  assert.equal(notifications.length, 2);
+
+  globalThis.canvas.ready = false;
+  assert.equal(moduleApi.checkReach(source, target).reason, "canvas-not-ready");
+  assert.equal(moduleApi.canReach(source, target), false);
+});
+
 test("a drawing click is refused or forwarded before the canvas pointer event returns", (t) => {
   const parent = { dimensions: { distancePixels: 20, distance: 5 } };
   const doc = { documentName: "Drawing", parent, x: 400, y: 0, shape: { width: 100, height: 100 }, getFlag: () => 0 };

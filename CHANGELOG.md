@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+### Added
+
+- Add `api.canReach`, `api.checkReach` and `api.findTarget` for silent, options-based reach queries that accept target descriptors and report the decision reason and measured distance.
+- Add an optional `silent` flag to every reach policy so previews never post interaction notifications.
+
+### Changed
+
+- Document the unified reach queries as the recommended entry point for other modules and synchronize the API reference copies in `wiki/api.md` and `wiki/api/api.md`.
+
 ## [14.0.2] - 2026-12-19
 
 ### Added

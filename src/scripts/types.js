@@ -55,6 +55,66 @@
  * Snapshot used by legacy pixel-to-grid distance helpers.
  * @typedef {import("./ArmsReachModels.js").ArmsreachData} ReachSnapshot
  */
+/**
+ * Rule set applied to a reach query.
+ * @typedef {"rules" | "geometry"} ReachMode
+ */
+/**
+ * Rule that produced a reach decision.
+ * @typedef {"reachable" | "gm-bypass" | "out-of-range" | "elevation" | "no-token" | "multiple-selected" | "target-not-found" | "source-not-found" | "scene-mismatch" | "unsupported-target" | "tagging-unavailable" | "canvas-not-ready"} ReachReason
+ */
+/**
+ * Settings and messages used by one target policy.
+ * @typedef {object} ReachPolicy
+ * @property {string} settingKey - World setting holding the default range.
+ * @property {string} gmSettingKey - World setting enabling the check for GMs.
+ * @property {string} notInReachKey - Localization key for a failed check without a token name.
+ * @property {string} notInReachForKey - Localization key for a failed check with a token name.
+ * @property {(target: ReachTarget) => number | undefined} rangeOf - Read the per-target range flag.
+ */
+/**
+ * Evaluation produced by a target policy.
+ * @typedef {object} ReachEvaluation
+ * @property {boolean} reachable - Whether the interaction is within reach.
+ * @property {ReachReason} reason - Rule that produced the decision.
+ * @property {number} [range] - Effective range applied in scene units or grid intervals.
+ * @property {number} [distance] - Measured separation in scene units or grid intervals.
+ * @property {ReachToken | ReachDocument | null} token - Resolved source token.
+ */
+/**
+ * Options accepted by canReach and checkReach.
+ * @typedef {object} ReachOptions
+ * @property {number} [maxDistance] - Positive range override; zero uses the configured range.
+ * @property {boolean} [useGrid] - Measure grid intervals instead of scene units.
+ * @property {string} [userId] - Foundry user whose selection and GM rules apply.
+ * @property {ReachMode} [mode] - "rules" applies target rules; "geometry" measures raw geometry.
+ * @property {boolean} [notify] - Show the interactive failure feedback.
+ * @property {boolean} [silent] - Set to false to show the interactive failure feedback.
+ */
+/**
+ * Public result returned by checkReach.
+ * @typedef {object} ReachResult
+ * @property {boolean} reachable - Whether the interaction is within reach.
+ * @property {ReachMode} mode - Rule set used for the evaluation.
+ * @property {ReachReason} reason - Rule that produced the decision.
+ * @property {number} [distance] - Measured separation in scene units or grid intervals.
+ * @property {number} [maxDistance] - Effective range applied by the evaluation.
+ * @property {boolean} useGrid - Whether grid intervals were measured.
+ * @property {string} [targetType] - Document type of the resolved target.
+ * @property {string} [tokenId] - Embedded ID of the resolved source token.
+ */
+/**
+ * Target object, lookup string or descriptor accepted by findTarget and the reach queries.
+ * @typedef {string | {id?: string, name?: string, tag?: string} | ReachTarget} TargetQuery
+ */
+/**
+ * Target resolved on the viewed scene.
+ * @typedef {object} ResolvedTarget
+ * @property {ReachDocument} [document] - Embedded document of the target.
+ * @property {ReachTarget} [placeable] - Rendered object evaluated by the target rules.
+ * @property {string} [type] - Document type of the target.
+ * @property {ReachReason} [reason] - Why the target could not be resolved.
+ */
 
 /**
  * Status of the module lifecycle.
