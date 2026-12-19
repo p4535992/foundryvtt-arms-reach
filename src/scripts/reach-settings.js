@@ -3,7 +3,7 @@
  * @module
  */
 
-import { DoorsReach } from "./DoorsReach.js";
+import { DoorsReach } from "./doors-reach.js";
 import CONSTANTS from "./constants.js";
 
 /**

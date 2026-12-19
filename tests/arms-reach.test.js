@@ -5,11 +5,11 @@
 
 import assert from "node:assert/strict";
 import test from "node:test";
-import { DoorsReach } from "../src/scripts/DoorsReach.js";
+import { DoorsReach } from "../src/scripts/doors-reach.js";
 import { moduleApi } from "../src/scripts/api.js";
 import { MODULE_ID } from "../src/scripts/constants.js";
 import { registerKeyBindings } from "../src/scripts/reach-settings.js";
-import DistanceTools from "../src/scripts/lib/DistanceTools.js";
+import DistanceTools from "../src/scripts/lib/distance-tools.js";
 import {
   DrawingPrototypeOnClickLeftHandler,
   TokenPrototypeOnClickLeftHandler,

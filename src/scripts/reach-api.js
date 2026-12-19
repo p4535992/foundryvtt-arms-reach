@@ -5,20 +5,20 @@
 
 /** @import { ReachDocument, ReachEvaluation, ReachOptions, ReachResult, ReachScene, ReachTarget, ReachToken, ResolvedTarget, TargetQuery } from "./types.js" */
 
-import { DoorsReach } from "./DoorsReach.js";
-import { DrawingsReach } from "./DrawingsReach.js";
-import { LightsReach } from "./LightsReach.js";
-import { NotesReach } from "./NotesReach.js";
-import { SoundsReach } from "./SoundsReach.js";
-import { StairwaysReach } from "./StairwaysReach.js";
-import { TilesReach } from "./TilesReach.js";
-import { TokensReach } from "./TokensReach.js";
-import { WallsReach } from "./WallsReach.js";
-import { interactionFailNotification } from "./ArmsReachHelper.js";
+import { DoorsReach } from "./doors-reach.js";
+import { DrawingsReach } from "./drawings-reach.js";
+import { LightsReach } from "./lights-reach.js";
+import { NotesReach } from "./notes-reach.js";
+import { SoundsReach } from "./sounds-reach.js";
+import { StairwaysReach } from "./stairways-reach.js";
+import { TilesReach } from "./tiles-reach.js";
+import { TokensReach } from "./tokens-reach.js";
+import { WallsReach } from "./walls-reach.js";
+import { interactionFailNotification } from "./arms-reach-helper.js";
 import { checkElevation, getCharacterName } from "./lib/lib.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/Logger.js";
-import DistanceTools from "./lib/DistanceTools.js";
+import Logger from "./lib/logger.js";
+import DistanceTools from "./lib/distance-tools.js";
 
 const reachByType = {
   Token: ["tokens", TokensReach],

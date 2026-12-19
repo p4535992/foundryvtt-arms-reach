@@ -6,10 +6,10 @@
 /** @import { ReachEvaluation, ReachPolicy, ReachTarget, ReachToken } from "./types.js" */
 
 import { checkElevation, getCharacterName, isRealNumber } from "./lib/lib.js";
-import { getReachContext, getFirstPlayerToken, interactionFailNotification } from "./ArmsReachHelper.js";
+import { getReachContext, getFirstPlayerToken, interactionFailNotification } from "./arms-reach-helper.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/Logger.js";
-import DistanceTools from "./lib/DistanceTools.js";
+import Logger from "./lib/logger.js";
+import DistanceTools from "./lib/distance-tools.js";
 
 /**
  * Apply the configured range, per-target override and GM selection rules.

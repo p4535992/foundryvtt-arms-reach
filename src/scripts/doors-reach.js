@@ -7,11 +7,11 @@
 
 import { checkElevation, getCharacterName } from "./lib/lib.js";
 
-import { getFirstPlayerToken, isFocusOnCanvas, interactionFailNotification } from "./ArmsReachHelper.js";
+import { getFirstPlayerToken, isFocusOnCanvas, interactionFailNotification } from "./arms-reach-helper.js";
 import { evaluateReach, notifyReachFailure } from "./reach-rules.js";
 import CONSTANTS from "./constants.js";
-import Logger from "./lib/Logger.js";
-import DistanceTools from "./lib/DistanceTools.js";
+import Logger from "./lib/logger.js";
+import DistanceTools from "./lib/distance-tools.js";
 
 /** Door settings and messages. @type {ReachPolicy} */
 const policy = {

@@ -53,7 +53,7 @@
  */
 /**
  * Snapshot used by legacy pixel-to-grid distance helpers.
- * @typedef {import("./ArmsReachModels.js").ArmsreachData} ReachSnapshot
+ * @typedef {import("./arms-reach-models.js").ArmsreachData} ReachSnapshot
  */
 /**
  * Rule set applied to a reach query.

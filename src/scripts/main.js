@@ -6,7 +6,7 @@
 /** @import { ClickHandler, ReachEvent, WrappedClick } from "./types.js" */
 
 import { getTokenByTokenID } from "./lib/lib.js";
-import { StairwaysReach } from "./StairwaysReach.js";
+import { StairwaysReach } from "./stairways-reach.js";
 // import { ResetDoorsAndFog } from "./resetdoorsandfog.js";
 import {
   checkTaggerForAmrsreachForDrawing,
@@ -22,14 +22,14 @@ import {
   getFirstPlayerTokenSelected,
   getFirstPlayerTokenSelectedNo,
   reselectTokenAfterInteraction,
-} from "./ArmsReachHelper.js";
-import { DoorsReach } from "./DoorsReach.js";
-import { NotesReach } from "./NotesReach.js";
-import { TokensReach } from "./TokensReach.js";
-import { LightsReach } from "./LightsReach.js";
-import { DrawingsReach } from "./DrawingsReach.js";
-import { TilesReach } from "./TilesReach.js";
-import { SoundsReach } from "./SoundsReach.js";
+} from "./arms-reach-helper.js";
+import { DoorsReach } from "./doors-reach.js";
+import { NotesReach } from "./notes-reach.js";
+import { TokensReach } from "./tokens-reach.js";
+import { LightsReach } from "./lights-reach.js";
+import { DrawingsReach } from "./drawings-reach.js";
+import { TilesReach } from "./tiles-reach.js";
+import { SoundsReach } from "./sounds-reach.js";
 import CONSTANTS from "./constants.js";
 
 import { registerWrapper } from "./wrappers.js";

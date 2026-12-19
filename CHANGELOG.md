@@ -9,7 +9,8 @@
 
 ### Changed
 
-- Document the unified reach queries as the recommended entry point for other modules and synchronize the API reference copies in `wiki/api.md` and `wiki/api/api.md`.
+- Document the unified reach queries as the recommended entry point for other modules in `wiki/api/api.md`, now the only API reference file.
+- Rename the files under `src/` to lowercase kebab-case names and update every import, manifest path and documentation reference.
 
 ## [14.0.2] - 2026-12-19
 
@@ -26,7 +27,7 @@
 ### Added
 
 - Add typed JSDoc across the JavaScript sources, generated TypeScript declarations, and a searchable TypeDoc developer reference.
-- Document local reach checks, native socket queries and the macro compatibility API in [the API reference](wiki/api.md).
+- Document local reach checks, native socket queries and the macro compatibility API in [the API reference](wiki/api/api.md).
 
 ### Fixed
 

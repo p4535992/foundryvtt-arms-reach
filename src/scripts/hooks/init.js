@@ -10,7 +10,7 @@ import { registerSettings } from "../settings.js";
 import { registerSocketHandlers } from "../socket/handlers.js";
 
 import { registerKeyBindings, registerReachSettings } from "../reach-settings.js";
-import { ArmsReachFormConfig } from "../lib/ArmsReachFormConfig.js";
+import { ArmsReachFormConfig } from "../lib/arms-reach-form-config.js";
 
 /**
  * Register settings, hooks and public services.
