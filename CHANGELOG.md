@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+## [14.0.2] - 2026-12-19
+
+### Added
+
+- Add `api.canReachToken` for silent token reach previews in other modules.
+
 ### Changed
 
 - The release workflow checks the dated changelog entry before installing dependencies and explains how to fix invalid or missing notes in the run summary.

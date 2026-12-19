@@ -100,6 +100,16 @@ test("local and remote reach use the same distance and flags, even on a GM clien
     }
   };
 
+  globalThis.canvas.ready = true;
+  assert.equal(moduleApi.canReachToken(source, target, 10), true);
+  const get = game.settings.get;
+  const notifications = t.mock.method(game.settings, "get", (id, key) => {
+    assert.notEqual(key, "notificationsInteractionFail", "a preview must never try to notify");
+    return get(id, key);
+  });
+  assert.equal(moduleApi.canReachToken(source, target, 5), false);
+  assert.equal(moduleApi.canReachToken(source, { ...target, document: { ...target.document, parent: {} } }), false);
+  notifications.mock.restore();
   assert.equal(moduleApi.isReachableById(source, target.id, 5), false);
   assert.equal(moduleApi.isReachableByIdOrName(source, "TARGET", 10), true);
   assert.equal(moduleApi.isReachableUniversal(source, target, 10), true);

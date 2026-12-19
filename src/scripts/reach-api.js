@@ -34,6 +34,21 @@ const reachByType = {
 /** Local macro queries. ID and name lookups operate on the viewed scene. */
 const API = {
   /**
+   * Preview token reach without emitting interaction warnings. Both tokens must belong to the viewed scene.
+   * @param {ReachToken} source - Rendered source token.
+   * @param {ReachToken} target - Rendered target token.
+   * @param {number} [maxDistance] - Same optional override as isReachable.
+   * @param {boolean} [useGrid] - Measure grid counts instead of scene units.
+   * @returns {boolean} Whether the token interaction is within reach.
+   */
+  canReachToken(source, target, maxDistance = 0, useGrid = false) {
+    if (!canvas.ready || !source?.document || !target?.document) return false;
+    if (source.document.parent !== canvas.scene || target.document.parent !== canvas.scene) return false;
+    if (source.document.documentName !== "Token" || target.document.documentName !== "Token") return false;
+    return TokensReach.globalInteractionDistance(source, target, maxDistance, useGrid, undefined, true);
+  },
+
+  /**
    * Asynchronous positional adapter for isReachable.
    * @param {[token: ReachToken, target: ReachTarget, maxDistance?: number, useGrid?: boolean, userId?: string]} inAttributes - Positional arguments in the same order as the synchronous method.
    * @returns {Promise<boolean>}

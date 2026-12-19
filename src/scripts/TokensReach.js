@@ -20,6 +20,7 @@ export const TokensReach = {
    * @param {number} [maxDistance]
    * @param {boolean} [useGrid]
    * @param {string} [userId]
+   * @param {boolean} [silent] - Suppress feedback while previewing the same reach rules.
    * @returns {boolean}
    */
   globalInteractionDistance: function (
@@ -28,6 +29,7 @@ export const TokensReach = {
     maxDistance = 0,
     useGrid = false,
     userId = undefined,
+    silent = false,
   ) {
     const { isGM, selectedCount } = getReachContext(userId, selectedToken);
     // Check if no token is selected and you are the GM avoid the distance calculation
@@ -41,7 +43,7 @@ export const TokensReach = {
       if (isGM) {
         return true;
       }
-      interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
+      if (!silent) interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.warningNoSelectMoreThanOneToken`));
       return false;
     }
     // let isOwned = false;
@@ -79,13 +81,14 @@ export const TokensReach = {
         game.settings.get(CONSTANTS.MODULE_ID, "globalInteractionDistanceForGMOnTokens"))
     ) {
       if (!selectedToken) {
-        interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.noCharacterSelectedForJournal`));
+        if (!silent) interactionFailNotification(Logger.i18n(`${CONSTANTS.MODULE_ID}.noCharacterSelectedForJournal`));
         return false;
       } else {
         if (game.settings.get(CONSTANTS.MODULE_ID, "autoCheckElevationByDefault")) {
           const res = checkElevation(selectedToken, targetPlaceableObject);
           if (!res) {
-            Logger.warn(`The token '${selectedToken.name}' is not on the elevation range of this placeable object`);
+            if (!silent)
+              Logger.warn(`The token '${selectedToken.name}' is not on the elevation range of this placeable object`);
             return false;
           }
         }
@@ -95,7 +98,7 @@ export const TokensReach = {
           includez: true,
           useGrid: useGrid,
         });
-        if (!canInteractB) {
+        if (!canInteractB && !silent) {
           const tokenName = getCharacterName(selectedToken);
           if (tokenName) {
             interactionFailNotification(

@@ -111,6 +111,10 @@ A positive per-target `flags.arms-reach.range` takes precedence. Without that fl
 
 With `useGrid = false`, distance is in scene units. With `true`, the count is `Math.floor(distanceInSceneUnits / scene.grid.distance) + 1`. On a five-foot grid, touching edges count as one and a five-foot gap counts as two. Wall geometry uses its line segment and tiles use the scene-aligned bounds of their anchored shape.
 
+### `api.canReachToken`
+
+Use `api.canReachToken(source, target, maxDistance = 0, useGrid = false)` to preview a token interaction in a picker or overlay. Pass two rendered tokens on the viewed scene. The result uses the same range, elevation, selection and GM rules as `isReachable` for tokens. Repeated calls return a boolean without posting interaction warnings.
+
 ### `api.isReachable`
 
 **Signature** · `api.isReachable(token, placeableObject, maxDistance = 0, useGrid = false, userId = undefined)`
