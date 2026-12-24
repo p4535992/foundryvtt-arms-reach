@@ -1,5 +1,8 @@
 # FoundryVTT Arms Reach
 
+> [!NOTE]
+> Please [report any issues or feature requests here](https://github.com/p4535992/foundryvtt-arms-reach/issues)!
+
 ![Latest Release Download Count](https://img.shields.io/github/downloads/p4535992/foundryvtt-arms-reach/latest/module.zip?color=2b82fc&label=DOWNLOADS&style=for-the-badge)
 
 ![Minimum Foundry Version](https://img.shields.io/badge/dynamic/json.svg?url=https%3A%2F%2Fraw.githubusercontent.com%2Fp4535992%2Ffoundryvtt-arms-reach%2Fmain%2Fsrc%2Fmodule.json&label=Foundry%20Version&query=$.compatibility.minimum&colorB=orange&style=for-the-badge)
